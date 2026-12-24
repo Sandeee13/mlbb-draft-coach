@@ -1,23 +1,12 @@
-# MLBB Live Draft Coach v4 (Live Stats Only: mlbb.gg + mobilelegends.com/rank)
+# MLBB Live Draft Coach v5 (Full Pagination Fix)
 
-All hardcoded hero stats (`tier`, `wr`, `prio`, `banScore`) have been removed. The app pulls live hero statistics strictly from:
-- Official MLBB Rank Stats (`https://www.mobilelegends.com/rank`)
-- MLBB.GG Pro Mode Statistics across all 5 lanes:
-  - Roam (`https://mlbb.gg/statistics?lane=Roam&mode=pro`)
-  - Exp Lane (`https://mlbb.gg/statistics?lane=Exp+Lane&mode=pro`)
-  - Jungle (`https://mlbb.gg/statistics?lane=Jungle&mode=pro`)
-  - Mid Lane (`https://mlbb.gg/statistics?lane=Mid+Lane&mode=pro`)
-  - Gold Lane (`https://mlbb.gg/statistics?lane=Gold+Lane&mode=pro`)
-
-The MLBBDex fallback has also been removed. If a source is unreachable or returns no data for a hero, those stats display as `—` instead of falling back to hardcoded numbers.
+Fixes the 20-hero limit when syncing from `mobilelegends.com/rank` and `mlbb.gg`:
+- Replays the captured `mobilelegends.com/rank` POST request with `pageSize: 200` (plus a `pageIndex` pagination loop and auto-scroll fallback if the API enforces smaller pages).
+- Scrolls and clicks `Load more` / `Show more` / `Next` on each `mlbb.gg` pro-mode lane page to capture heroes beyond the first rendered page.
+- Zero hardcoded hero stats and no MLBBDex fallback.
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v4.zip`.
-2. Replace all files in your GitHub repo (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`).
-3. Commit and push—Render will automatically redeploy.
-
-## Endpoints
-- `/` — MLBB Live Draft Coach web app
-- `/api/meta` — Merged live stats from Official MLBB + all 5 MLBB.GG Pro lane pages (cached 6h)
-- `/api/meta?refresh=true` — Force a fresh scrape
-- `/health` — Health check endpoint
+1. Unzip `mlbb-draft-coach-v5.zip`.
+2. Replace `server.js` (or all files) in your GitHub repo.
+3. Commit and push so Render redeploys.
+4. Visit `/api/meta?refresh=true` to verify `sources.officialCount` and `sources.mlbbggProTotal`.
