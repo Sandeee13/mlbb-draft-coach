@@ -630,6 +630,8 @@
       Roam: 'Tigreal,Estes,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur',
       Gold: 'Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude'
     };
+    // The comp is built around these whenever they are still available.
+    const TEAM_CORE = ['Yu Zhong', 'Belerick', 'Carmilla'];
     const TEAM_ROLES = {};
     Object.entries(TEAM_POOL).forEach(([lane, names]) => names.split(',').forEach(n => (TEAM_ROLES[n] ||= []).push(lane)));
     let poolOn = true;
@@ -1245,11 +1247,40 @@
         return { score, reason: reasons.slice(0, 2).join(' • ') || (h.viableRoles?.length > 1 ? 'flex fit' : (h.tier ? `${h.tier} tier` : 'fit')) };
       };
 
+      const seatCore = () => {
+        if (!poolOn || side !== mySide) return [];
+        const cores = TEAM_CORE.filter(n => !used.has(n)).map(n => heroFor(side, getHero(n)));
+        const lanes = ALL_ROLES.filter(r => !lockedAssign[r] && cores.some(c => c.viableRoles.includes(r)));
+        let best = { seats: [], score: -Infinity };
+        const tryLane = (i, seats, team, score) => {
+          if (i === lanes.length) {
+            if (seats.length > best.seats.length || (seats.length === best.seats.length && score > best.score)) best = { seats, score };
+            return;
+          }
+          const r = lanes[i];
+          for (const c of cores) {
+            if (!c.viableRoles.includes(r) || seats.some(x => x.hero.name === c.name)) continue;
+            const ev = candidateGain(c, team, enemies, r);
+            tryLane(i + 1, [...seats, { lane: r, hero: c, why: ev.reason }], [...team, c], score + ev.score);
+          }
+          tryLane(i + 1, seats, team, score);
+        };
+        tryLane(0, [], lockedAllies, 0);
+        return best.seats;
+      };
+
       // Mode: KEEP existing plan (only replace banned/taken unlocked slots)
       let byRole = { ...lockedAssign };
       let teamList = [...lockedAllies];
       let tempUsed = new Set(used);
       const roleRationale = {};
+      const coreSeats = seatCore();
+      coreSeats.forEach(({ lane, hero, why }) => {
+        byRole[lane] = hero;
+        teamList.push(hero);
+        tempUsed.add(hero.name);
+        roleRationale[lane] = `team core • ${why}`;
+      });
 
       if (goalLockMode === 'keep' && prevGoal && !options.forceAuto) {
         const openRoles = ALL_ROLES.filter(r => !byRole[r]);
@@ -1295,7 +1326,7 @@
       // STEP 2: 2-Pass Coordinate-Ascent Swap Optimizer ("Upgrades unlocked slots to MAXIMIZE team odds!")
       if (goalLockMode !== 'keep' || options.forceAuto) {
         const lockedRolesSet = new Set(Object.keys(lockedAssign));
-        const unlockedRoles = ALL_ROLES.filter(r => !lockedRolesSet.has(r) && byRole[r]);
+        const unlockedRoles = ALL_ROLES.filter(r => !lockedRolesSet.has(r) && byRole[r] && !coreSeats.some(c => c.lane === r));
 
         for (let pass = 0; pass < 2; pass++) {
           let improved = false;
@@ -1391,6 +1422,7 @@
         byRole,
         lockedRoles: new Set(Object.keys(lockedAssign)),
         lockedNames,
+        coreNames: new Set(coreSeats.map(c => c.hero.name)),
         roleRationale,
         names: new Set(finalTeam.map(h => h.name)),
         latestDiffs: diffEvents
@@ -1437,6 +1469,7 @@
 
       // Candidate pool: hard-enforce legal flex-role assignment so NO impossible double-junglers!
       let candidates = HEROES.filter(h => !used.has(h.name));
+      if (isBanStep && poolOn && side === mySide) candidates = candidates.filter(h => !TEAM_CORE.includes(h.name));
       if (!isBanStep && poolOn && side === mySide) {
         const taken = assignRolesBestEffort(allies);
         const ours = new Map();
@@ -1703,6 +1736,16 @@
         };
       }).sort((a, b) => b.score - a.score);
 
+      // On our pick turns the planned core heroes lead the list, in their planned lanes.
+      const core = isBanStep ? [] : scored.filter(x => activeGoal?.coreNames?.has(x.hero.name));
+      core.forEach(x => {
+        x.tag = 'CORE';
+        x.role = ALL_ROLES.find(r => activeGoal.byRole[r]?.name === x.hero.name) || x.role;
+        x.isFlexSlot = false;
+        x.reason = `Team core (${x.role})`;
+      });
+      const rest = scored.filter(x => !core.includes(x));
+
       // Surface order on reactive pick turns: Meta-First, #1 overall score guaranteed, Trifecta spotlighted!
       if (!isBanStep && isReactive) {
         const result = [];
@@ -1713,6 +1756,7 @@
           }
         };
         // 1. Always show true #1 highest-scoring pick first (meta stays king!)
+        core.forEach(pushUnique);
         pushUnique(scored[0]);
         // 2. Best Meta Trifecta (M + C + N all at once)
         pushUnique(scored.find(x => x.meta.isMeta && x.hasC && x.hasN));
@@ -1733,7 +1777,7 @@
         return result;
       }
 
-      return scored.slice(0, 12);
+      return [...core, ...rest].slice(0, 12);
     }
 
     // --- RENDERERS ---
