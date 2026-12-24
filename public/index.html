@@ -798,12 +798,13 @@
           txt.textContent = `Live: ${updated} heroes (Official ${off} • mlbb.gg ${gg})`;
         } else {
           dot.classList.remove('live');
-          txt.textContent = 'No live stats fetched • Tap Sync to retry';
+          const errHint = Array.isArray(data.errors) && data.errors.length ? data.errors[0] : '0 heroes returned';
+          txt.textContent = `0 heroes synced (${errHint})`;
         }
         render();
-      } catch {
+      } catch (err) {
         dot.classList.remove('live');
-        txt.textContent = 'Sync failed • No hardcoded stats loaded';
+        txt.textContent = `Sync failed: ${err?.message || 'Timeout/Error'}`;
       }
     }
 

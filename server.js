@@ -10,6 +10,7 @@ app.use(express.static('public'));
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const cache = { data: null, updatedAt: 0 };
+let syncInProgress = null;
 
 const MLBBGG_PRO_LANES = [
   { lane: 'Roam', url: 'https://mlbb.gg/statistics?lane=Roam&mode=pro' },
@@ -59,10 +60,9 @@ function addOfficialRecords(records, heroesMap) {
 
 /**
  * 1. Official MLBB Rank Stats (https://www.mobilelegends.com/rank)
- * Captures the underlying JSON request (which defaults to pageSize=20)
- * and replays it with pageSize=200 + pagination fallback so ALL heroes are fetched.
+ * Fast capture + bounded API pagination (5s timeout per fetch, max 8 pages).
  */
-async function scrapeOfficialMLBB(browser) {
+async function scrapeOfficialMLBB(browser, errors) {
   const page = await browser.newPage();
   const captured = [];
   let rankRequest = null;
@@ -76,20 +76,13 @@ async function scrapeOfficialMLBB(browser) {
         const text = JSON.stringify(json);
         if (text.includes('main_hero_win_rate') || text.includes('main_hero_ban_rate')) {
           captured.push(json);
-          const req = res.request();
-          if (!rankRequest && req.method() === 'POST') {
+          if (!rankRequest) {
+            const req = res.request();
             rankRequest = {
               url: req.url(),
               method: req.method(),
               headers: req.headers(),
-              postData: req.postData(),
-            };
-          } else if (!rankRequest) {
-            rankRequest = {
-              url: req.url(),
-              method: req.method(),
-              headers: req.headers(),
-              postData: null,
+              postData: req.method() === 'POST' ? req.postData() : null,
             };
           }
         }
@@ -99,18 +92,22 @@ async function scrapeOfficialMLBB(browser) {
     });
 
     await page.goto('https://www.mobilelegends.com/rank', {
-      waitUntil: 'networkidle',
-      timeout: 30000,
+      waitUntil: 'domcontentloaded',
+      timeout: 20000,
     });
-    await page.waitForTimeout(2000);
+    // Wait up to 8s for the initial rank JSON response
+    for (let i = 0; i < 16 && captured.length === 0; i++) {
+      await page.waitForTimeout(500);
+    }
+    await page.waitForTimeout(800);
 
     const heroes = {};
     for (const payload of captured) {
       addOfficialRecords(extractOfficialRecords(payload), heroes);
     }
 
-    // If we only got the initial 20 heroes, replay the API request for the full list
-    if (rankRequest && Object.keys(heroes).length <= 25) {
+    // If we only got the initial page (~20 heroes), replay the POST API safely
+    if (rankRequest && rankRequest.method === 'POST' && rankRequest.postData && Object.keys(heroes).length <= 25) {
       const fetchHeaders = {};
       for (const [k, v] of Object.entries(rankRequest.headers || {})) {
         const lk = k.toLowerCase();
@@ -119,100 +116,89 @@ async function scrapeOfficialMLBB(browser) {
         }
       }
 
-      if (rankRequest.method === 'POST' && rankRequest.postData) {
-        try {
-          const baseBody = JSON.parse(rankRequest.postData);
+      try {
+        const baseBody = JSON.parse(rankRequest.postData);
 
-          // Attempt 1: Single request with pageSize: 200
-          const bigBody = { ...baseBody, pageSize: 200, pageIndex: 1 };
-          if ('page_size' in baseBody) bigBody.page_size = 200;
-          if ('page_index' in baseBody) bigBody.page_index = 1;
-          if ('size' in baseBody) bigBody.size = 200;
-          if ('page' in baseBody) bigBody.page = 1;
-
-          const bigResp = await page.evaluate(
+        const safePost = async (body) => {
+          return await page.evaluate(
             async ({ url, headers, body }) => {
-              const r = await fetch(url, {
-                method: 'POST',
-                headers,
-                body: JSON.stringify(body),
-              });
-              return await r.json();
+              const ctrl = new AbortController();
+              const timer = setTimeout(() => ctrl.abort(), 5000);
+              try {
+                const r = await fetch(url, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify(body),
+                  signal: ctrl.signal,
+                });
+                return await r.json();
+              } finally {
+                clearTimeout(timer);
+              }
             },
-            { url: rankRequest.url, headers: fetchHeaders, body: bigBody }
+            { url: rankRequest.url, headers: fetchHeaders, body }
           );
+        };
+
+        // Attempt 1: Single request asking for 200 heroes
+        const bigBody = { ...baseBody };
+        if ('pageSize' in baseBody) bigBody.pageSize = 200;
+        if ('page_size' in baseBody) bigBody.page_size = 200;
+        if ('size' in baseBody) bigBody.size = 200;
+        if (!('pageSize' in bigBody) && !('page_size' in bigBody) && !('size' in bigBody)) {
+          bigBody.pageSize = 200;
+        }
+        if ('pageIndex' in baseBody) bigBody.pageIndex = 1;
+        if ('page_index' in baseBody) bigBody.page_index = 1;
+        if ('page' in baseBody) bigBody.page = 1;
+
+        try {
+          const bigResp = await safePost(bigBody);
           addOfficialRecords(extractOfficialRecords(bigResp), heroes);
+        } catch (e) {
+          errors.push(`Official big-page failed: ${e.message}`);
+        }
 
-          // Attempt 2: If still <= 25, paginate pageIndex 2..12
-          if (Object.keys(heroes).length <= 25) {
-            const pageKey =
-              'pageIndex' in baseBody ? 'pageIndex' :
-              'page_index' in baseBody ? 'page_index' :
-              'page' in baseBody ? 'page' : 'pageIndex';
+        // Attempt 2: If still <= 25, paginate pages 2..8
+        if (Object.keys(heroes).length <= 25) {
+          const pageKey =
+            'pageIndex' in baseBody ? 'pageIndex' :
+            'page_index' in baseBody ? 'page_index' :
+            'page' in baseBody ? 'page' : 'pageIndex';
 
-            for (let p = 2; p <= 12; p++) {
-              const pageBody = { ...baseBody, [pageKey]: p };
-              const resp = await page.evaluate(
-                async ({ url, headers, body }) => {
-                  const r = await fetch(url, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(body),
-                  });
-                  return await r.json();
-                },
-                { url: rankRequest.url, headers: fetchHeaders, body: pageBody }
-              );
+          for (let p = 2; p <= 8; p++) {
+            try {
+              const resp = await safePost({ ...baseBody, [pageKey]: p });
               const recs = extractOfficialRecords(resp);
               if (!recs.length) break;
               const added = addOfficialRecords(recs, heroes);
               if (added === 0) break;
+            } catch (e) {
+              errors.push(`Official page ${p} failed: ${e.message}`);
+              break;
             }
           }
-        } catch (err) {
-          console.warn('[Official MLBB] Pagination replay failed:', err.message);
         }
-      }
-
-      // Fallback 3: Auto-scroll / click "Load more" if API replay didn't expand
-      if (Object.keys(heroes).length <= 25) {
-        for (let i = 0; i < 8; i++) {
-          const prevCount = Object.keys(heroes).length;
-          await page.evaluate(() => {
-            window.scrollTo(0, document.body.scrollHeight);
-            const containers = document.querySelectorAll('div, main, section');
-            for (const c of containers) {
-              if (c.scrollHeight > c.clientHeight + 200) {
-                c.scrollTop = c.scrollHeight;
-              }
-            }
-            const btns = Array.from(document.querySelectorAll('button, a, div'));
-            const more = btns.find((b) => /^(load more|show more|view more|next)$/i.test((b.innerText || '').trim()));
-            if (more) more.click();
-          });
-          await page.waitForTimeout(1000);
-          for (const payload of captured) {
-            addOfficialRecords(extractOfficialRecords(payload), heroes);
-          }
-          if (Object.keys(heroes).length === prevCount && i >= 2) break;
-        }
+      } catch (err) {
+        errors.push(`Official pagination parse failed: ${err.message}`);
       }
     }
 
     return Object.values(heroes);
   } catch (err) {
+    errors.push(`Official MLBB scrape failed: ${err.message}`);
     console.warn('[Official MLBB] Scrape failed:', err.message);
     return [];
   } finally {
-    await page.close();
+    await page.close().catch(() => {});
   }
 }
 
 /**
  * 2. MLBB.GG Pro Mode Statistics (all 5 lanes)
- * Scrolls and clicks "Show more" / "Load more" / "Next" so more than the first page is parsed.
+ * Uses domcontentloaded + short waits so Render Free tier doesn't time out.
  */
-async function scrapeMLBBGGProLane(browser, lane, url) {
+async function scrapeMLBBGGProLane(browser, lane, url, errors) {
   const page = await browser.newPage();
   const dedup = {};
 
@@ -269,41 +255,35 @@ async function scrapeMLBBGGProLane(browser, lane, url) {
   };
 
   try {
-    await page.setExtraHTTPHeaders({
-      'Accept-Language': 'en-US,en;q=0.9',
-    });
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
-    await page.waitForTimeout(1800);
-
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' });
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
+    await page.waitForTimeout(1500);
     await parseCurrentDom();
 
-    // Scroll / load more / paginate up to 6 times per lane
-    for (let i = 0; i < 6; i++) {
-      const clickedMore = await page.evaluate(() => {
+    // At most 2 fast scroll/load-more passes to stay well under Render timeouts
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => {
         window.scrollTo(0, document.body.scrollHeight);
         const btns = Array.from(document.querySelectorAll('button, a'));
         const nextBtn = btns.find((b) => {
           const t = (b.innerText || '').trim().toLowerCase();
           if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
-          return t === 'load more' || t === 'show more' || t === 'next' || t === '›' || t === '>';
+          return t === 'load more' || t === 'show more' || t === 'next';
         });
-        if (nextBtn) {
-          nextBtn.click();
-          return true;
-        }
-        return false;
-      });
-      await page.waitForTimeout(1000);
+        if (nextBtn) nextBtn.click();
+      }).catch(() => {});
+      await page.waitForTimeout(700);
       const added = await parseCurrentDom();
-      if (!clickedMore && added === 0) break;
+      if (added === 0) break;
     }
 
     return Object.values(dedup);
   } catch (err) {
+    errors.push(`mlbb.gg ${lane} failed: ${err.message}`);
     console.warn(`[mlbb.gg ${lane}] Scrape failed:`, err.message);
     return Object.values(dedup);
   } finally {
-    await page.close();
+    await page.close().catch(() => {});
   }
 }
 
@@ -319,14 +299,14 @@ async function buildMergedMeta() {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
 
-    official = await scrapeOfficialMLBB(browser);
+    official = await scrapeOfficialMLBB(browser, errors);
     if (!official.length) {
       errors.push('mobilelegends.com/rank returned 0 heroes');
     }
 
     // Run sequentially to keep RAM usage low on Render Free tier
     for (const { lane, url } of MLBBGG_PRO_LANES) {
-      ggResults[lane] = await scrapeMLBBGGProLane(browser, lane, url);
+      ggResults[lane] = await scrapeMLBBGGProLane(browser, lane, url, errors);
     }
     const ggTotalCheck = Object.values(ggResults).reduce((s, a) => s + a.length, 0);
     if (!ggTotalCheck) {
@@ -334,9 +314,9 @@ async function buildMergedMeta() {
     }
   } catch (err) {
     console.warn('[Browser] Launch/scrape failed:', err.message);
-    errors.push(err.message);
+    errors.push(`Browser error: ${err.message}`);
   } finally {
-    if (browser) await browser.close();
+    if (browser) await browser.close().catch(() => {});
   }
 
   const merged = {};
@@ -419,14 +399,27 @@ app.get('/api/meta', async (req, res) => {
   const isFresh = cache.data && Date.now() - cache.updatedAt < CACHE_TTL_MS;
   if (!forceRefresh && isFresh) return res.json({ cached: true, ...cache.data });
 
-  const data = await buildMergedMeta();
-  cache.data = data;
-  cache.updatedAt = Date.now();
+  // Deduplicate concurrent sync requests so Playwright doesn't OOM Render Free tier
+  if (!syncInProgress) {
+    syncInProgress = buildMergedMeta()
+      .then((data) => {
+        if (data.heroes.length > 0) {
+          cache.data = data;
+          cache.updatedAt = Date.now();
+        }
+        return data;
+      })
+      .finally(() => {
+        syncInProgress = null;
+      });
+  }
+
+  const data = await syncInProgress;
   res.json({ cached: false, ...data });
 });
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v5 running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v6 running on port ${PORT}`);
 });
