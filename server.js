@@ -77,8 +77,8 @@ function addOfficialRecords(records, heroesMap) {
 
 /**
  * 1. Official MLBB Rank Stats (https://www.mobilelegends.com/rank)
- * Captures JSON API responses, safely replays pagination for all heroes,
- * and logs debug info if blocked or changed.
+ * Primary: Intercepts JSON API responses + safe pagination.
+ * Fallback: Scrapes rendered DOM table (RANKING | HERO | PICK RATE | WIN RATE | BAN RATE).
  */
 async function scrapeOfficialMLBB(browser, errors, debug) {
   const page = await browser.newPage({
@@ -122,7 +122,7 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
     for (let i = 0; i < 20 && captured.length === 0; i++) {
       await page.waitForTimeout(500);
     }
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1000);
 
     const heroes = {};
     for (const payload of captured) {
@@ -133,6 +133,7 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
     debug.officialInitialCount = Object.keys(heroes).length;
     debug.officialApiUrl = rankRequest?.url || null;
 
+    // Replay POST API for full hero list if <= 25 returned initially
     if (rankRequest && rankRequest.method === 'POST' && rankRequest.postData && Object.keys(heroes).length <= 25) {
       const fetchHeaders = {};
       for (const [k, v] of Object.entries(rankRequest.headers || {})) {
@@ -165,7 +166,6 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
           );
         };
 
-        // Attempt 1: Single request with pageSize 200
         const bigBody = { ...baseBody };
         if ('pageSize' in baseBody) bigBody.pageSize = 200;
         if ('page_size' in baseBody) bigBody.page_size = 200;
@@ -184,7 +184,6 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
           errors.push(`Official big-page failed: ${e.message}`);
         }
 
-        // Attempt 2: Paginate pages 2..8 if still <= 25
         if (Object.keys(heroes).length <= 25) {
           const pageKey =
             'pageIndex' in baseBody ? 'pageIndex' :
@@ -209,6 +208,41 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
       }
     }
 
+    // DOM Table Fallback: Column order on mobilelegends.com/rank is
+    // RANKING | HERO | PICK RATE | WIN RATE | BAN RATE | COUNTER HERO
+    if (Object.keys(heroes).length === 0) {
+      const domRows = await page.evaluate(() => {
+        const out = [];
+        const rows = document.querySelectorAll('table tbody tr, [class*="rank"] [class*="row"], [class*="table"] [class*="item"], tr');
+        for (const el of rows) {
+          const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+          if (!text || text.length > 260) continue;
+          const pcts = [...text.matchAll(/([0-9]+(?:\.[0-9]+)?)%/g)].map((m) => parseFloat(m[1]) / 100);
+          if (pcts.length < 3) continue;
+
+          // Extract hero name: strip leading rank number, take text before first percentage
+          let beforePct = text.split(/[0-9]+(?:\.[0-9]+)?%/)[0].trim();
+          beforePct = beforePct.replace(/^\d+\s+/, '').trim();
+          const name = beforePct.split(/\s{2,}/)[0].trim();
+          if (!name || name.length < 2 || name.length > 24) continue;
+
+          out.push({
+            name,
+            pickRate: pcts[0],
+            winRate: pcts[1],
+            banRate: pcts[2],
+            source: 'mobilelegends.com/rank',
+          });
+        }
+        return out;
+      });
+      debug.officialDomFallbackCount = domRows.length;
+      for (const r of domRows) {
+        const k = r.name.toLowerCase();
+        if (!heroes[k]) heroes[k] = { ...r, counters: [] };
+      }
+    }
+
     return Object.values(heroes);
   } catch (err) {
     errors.push(`Official MLBB scrape failed: ${err.message}`);
@@ -220,7 +254,8 @@ async function scrapeOfficialMLBB(browser, errors, debug) {
 
 /**
  * 2. MLBB.GG Pro Mode Statistics (all 5 lanes)
- * Resilient DOM parser: handles labeled (WR/BR/PR) AND positional percentage columns.
+ * Exact table structure from live page:
+ * RANK | LANE | HERO | TIER | WIN RATE | BAN RATE | PICK RATE | ROLES
  */
 async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
   const page = await browser.newPage({
@@ -230,68 +265,115 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
   const dedup = {};
 
   const parseCurrentDom = async () => {
-    const rows = await page.evaluate((laneName) => {
+    const result = await page.evaluate((laneName) => {
       const out = [];
-      const candidates = document.querySelectorAll('tr, [role="row"], a[href*="/heroes/"], .stat-row, li');
-      for (const el of candidates) {
-        const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
-        if (!text || text.length > 260) continue;
+      const parsePct = (s) => {
+        if (!s) return null;
+        const m = String(s).match(/([0-9]+(?:\.[0-9]+)?)%/);
+        return m ? parseFloat(m[1]) / 100 : null;
+      };
 
-        let wrVal = null;
-        let brVal = null;
-        let prVal = null;
+      // Strategy A: Parse proper HTML <table> rows using header column mapping
+      const tables = document.querySelectorAll('table');
+      for (const table of tables) {
+        const headers = Array.from(table.querySelectorAll('thead th, tr th')).map((th) =>
+          (th.innerText || '').replace(/\s+/g, ' ').trim().toUpperCase()
+        );
+        const idxHero = headers.findIndex((h) => h.includes('HERO'));
+        const idxTier = headers.findIndex((h) => h.includes('TIER'));
+        const idxWR = headers.findIndex((h) => h.includes('WIN RATE') || h === 'WR');
+        const idxBR = headers.findIndex((h) => h.includes('BAN RATE') || h === 'BR');
+        const idxPR = headers.findIndex((h) => h.includes('PICK RATE') || h === 'PR');
 
-        const wr = text.match(/WR\s*([0-9]+(?:\.[0-9]+)?)%/i);
-        const br = text.match(/BR\s*([0-9]+(?:\.[0-9]+)?)%/i);
-        const pr = text.match(/PR\s*([0-9]+(?:\.[0-9]+)?)%/i);
+        const bodyRows = table.querySelectorAll('tbody tr');
+        for (const tr of bodyRows) {
+          const cells = Array.from(tr.querySelectorAll('td'));
+          if (cells.length < 5) continue;
 
-        if (wr || br || pr) {
-          if (wr) wrVal = parseFloat(wr[1]) / 100;
-          if (br) brVal = parseFloat(br[1]) / 100;
-          if (pr) prVal = parseFloat(pr[1]) / 100;
-        } else {
-          // Fallback: positional percentages in a table row (e.g., "53.2% 12.4% 8.1%")
-          const pcts = [...text.matchAll(/([0-9]+(?:\.[0-9]+)?)%/g)].map((m) => parseFloat(m[1]) / 100);
-          if (pcts.length >= 2) {
-            wrVal = pcts[0];
-            prVal = pcts[1] ?? null;
-            brVal = pcts[2] ?? null;
-          }
-        }
+          const heroCell = idxHero >= 0 ? cells[idxHero] : cells[2];
+          const tierCell = idxTier >= 0 ? cells[idxTier] : cells[3];
+          const wrCell = idxWR >= 0 ? cells[idxWR] : cells[4];
+          const brCell = idxBR >= 0 ? cells[idxBR] : cells[5];
+          const prCell = idxPR >= 0 ? cells[idxPR] : cells[6];
 
-        if (wrVal == null && brVal == null && prVal == null) continue;
-
-        const tierMatch = text.match(/\b(SS|S\+|S|A|B|C|D)\b/);
-        const link = el.querySelector('a[href*="/heroes/"]') || (el.matches('a[href*="/heroes/"]') ? el : null);
-        let name = '';
-        if (link) {
-          name = (link.getAttribute('title') || link.innerText || '').split('\n')[0].trim();
+          let name = (heroCell?.innerText || '').split('\n')[0].trim();
           if (!name) {
-            const img = link.querySelector('img[alt]');
+            const img = heroCell?.querySelector('img[alt]');
             if (img) name = img.getAttribute('alt').trim();
           }
-        }
-        if (!name) {
-          const img = el.querySelector('img[alt]');
-          if (img) name = img.getAttribute('alt').trim();
-        }
-        name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').replace(/\d+(?:\.\d+)?%.*$/, '').trim();
-        if (!name || name.length < 2 || name.length > 24) continue;
+          name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').trim();
+          if (!name || name.length < 2 || name.length > 24) continue;
 
-        out.push({
-          name,
-          lane: laneName,
-          tier: tierMatch ? tierMatch[1].toUpperCase() : null,
-          winRate: wrVal,
-          banRate: brVal,
-          pickRate: prVal,
-        });
+          const tierText = (tierCell?.innerText || '').trim().toUpperCase();
+          const tierMatch = tierText.match(/^(SS|S\+|S|A|B|C|D)$/);
+
+          const winRate = parsePct(wrCell?.innerText);
+          const banRate = parsePct(brCell?.innerText);
+          const pickRate = parsePct(prCell?.innerText);
+
+          if (winRate == null && banRate == null && pickRate == null) continue;
+
+          out.push({
+            name,
+            lane: laneName,
+            tier: tierMatch ? tierMatch[1] : null,
+            winRate,
+            banRate,
+            pickRate,
+          });
+        }
       }
-      return out;
+
+      // Strategy B: Fallback for div/role="row" layouts
+      // Corrected order: [WIN RATE, BAN RATE, PICK RATE]
+      if (out.length === 0) {
+        const candidates = document.querySelectorAll('[role="row"], tr, a[href*="/heroes/"], .stat-row');
+        for (const el of candidates) {
+          const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
+          if (!text || text.length > 260) continue;
+
+          const pcts = [...text.matchAll(/([0-9]+(?:\.[0-9]+)?)%/g)].map((m) => parseFloat(m[1]) / 100);
+          if (pcts.length < 2) continue;
+
+          const winRate = pcts[0];
+          const banRate = pcts[1] ?? null;
+          const pickRate = pcts[2] ?? null;
+
+          const tierMatch = text.match(/\b(SS|S\+|S|A|B|C|D)\b/);
+          const link = el.querySelector('a[href*="/heroes/"]') || (el.matches('a[href*="/heroes/"]') ? el : null);
+          let name = '';
+          if (link) {
+            name = (link.getAttribute('title') || link.innerText || '').split('\n')[0].trim();
+          }
+          if (!name) {
+            const img = el.querySelector('img[alt]');
+            if (img) name = img.getAttribute('alt').trim();
+          }
+          name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').replace(/\d+(?:\.\d+)?%.*$/, '').trim();
+          if (!name || name.length < 2 || name.length > 24) continue;
+
+          out.push({
+            name,
+            lane: laneName,
+            tier: tierMatch ? tierMatch[1].toUpperCase() : null,
+            winRate,
+            banRate,
+            pickRate,
+          });
+        }
+      }
+
+      return {
+        rows: out,
+        tableCount: tables.length,
+        pageTitle: document.title || '',
+      };
     }, lane);
 
+    debug.mlbbggMeta[lane] = { tableCount: result.tableCount, pageTitle: result.pageTitle };
+
     let added = 0;
-    for (const r of rows) {
+    for (const r of result.rows) {
       const k = r.name.toLowerCase();
       if (!dedup[k]) {
         dedup[k] = r;
@@ -339,7 +421,7 @@ async function buildMergedMeta() {
   const ggResults = {};
   let browser;
   const errors = [];
-  const debug = { mlbbggStatuses: {} };
+  const debug = { mlbbggStatuses: {}, mlbbggMeta: {} };
 
   try {
     browser = await chromium.launch({
@@ -414,7 +496,6 @@ async function buildMergedMeta() {
         banRate: item.banRate,
         pickRate: item.pickRate,
       };
-      // Prefer the lane entry with the highest pickRate as the hero's primary mlbb.gg line
       const prev = merged[k].mlbbgg;
       if (!prev || (item.pickRate ?? 0) >= (prev.pickRate ?? 0)) {
         merged[k].mlbbgg = {
@@ -481,5 +562,5 @@ app.get('/api/meta', async (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v7 (65/35 blend) running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v8 (exact table columns + 65/35 blend) running on port ${PORT}`);
 });

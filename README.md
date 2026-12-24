@@ -1,6 +1,7 @@
-# MLBB Live Draft Coach v7 (65% mlbb.gg / 35% Official MLBB Blend)
+# MLBB Live Draft Coach v8 (Screenshot-Matched Parsers + 65/35 Blend)
 
-Changes in v7:
-- **65/35 Weighted Blend:** Every hero's `winRate`, `pickRate`, and `banRate` is blended as `0.65 * mlbb.gg + 0.35 * mobilelegends.com/rank` (if only one source has data for a hero, that source's value is used directly).
-- **Resilient `mlbb.gg` Parser:** Handles both labeled (`WR`/`BR`/`PR`) and positional percentage columns.
-- **Full Diagnostics:** `/api/meta?refresh=true` now includes a `debug` object with HTTP status codes (`officialStatus`, `mlbbggStatuses`), `officialCapturedResponses`, and `officialApiUrl` so you can immediately see if either site is blocking Render.
+Fixes based on the actual `mlbb.gg` and `mobilelegends.com/rank` screenshots:
+- **`mlbb.gg` HTML Table Parser:** Dynamically reads `<thead>` headers (`RANK | LANE | HERO | TIER | WIN RATE | BAN RATE | PICK RATE | ROLES`) and maps exact columns. Fixed the fallback column order to `[winRate, banRate, pickRate]` (previously swapped ban/pick).
+- **`mobilelegends.com/rank` DOM Fallback:** Keeps JSON API interception + pagination, and adds a DOM fallback matching `RANKING | HERO | PICK RATE | WIN RATE | BAN RATE`.
+- **65/35 Weighted Blend:** `0.65 * mlbb.gg + 0.35 * official` for `winRate`, `pickRate`, and `banRate`.
+- **Extra Debug Info:** `debug.mlbbggMeta` now logs `tableCount` and `pageTitle` per lane (immediately reveals Cloudflare/challenge pages if blocked).
