@@ -1,6 +1,13 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { chromium } from 'playwright';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CACHE_FILE = path.join(__dirname, 'meta-cache.json');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -25,6 +32,38 @@ const synergyCache = {
 };
 let syncInProgress = null;
 let counterSyncInProgress = null;
+
+function loadCacheFromDisk() {
+  try {
+    if (!fs.existsSync(CACHE_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf-8'));
+    if (raw && raw.data && Array.isArray(raw.data.heroes) && raw.data.heroes.length > 0) {
+      cache.data = raw.data;
+      cache.updatedAt = raw.updatedAt || Date.now();
+    }
+    if (raw && raw.counters) counterCache.byHero = raw.counters;
+    if (raw && raw.synergies) synergyCache.byHero = raw.synergies;
+    console.log(`Loaded persisted cache from disk (${cache.data?.heroes?.length || 0} heroes, updatedAt: ${cache.data?.updatedAt || 'n/a'})`);
+  } catch (err) {
+    console.warn('Failed to load meta-cache.json:', err.message);
+  }
+}
+
+function saveCacheToDisk() {
+  try {
+    const payload = {
+      updatedAt: cache.updatedAt,
+      data: cache.data,
+      counters: counterCache.byHero,
+      synergies: synergyCache.byHero,
+    };
+    fs.writeFileSync(CACHE_FILE, JSON.stringify(payload), 'utf-8');
+  } catch (err) {
+    console.warn('Failed to save meta-cache.json:', err.message);
+  }
+}
+
+loadCacheFromDisk();
 
 const MLBBGG_PRO_LANES = [
   { lane: 'Roam', url: 'https://mlbb.gg/statistics?lane=Roam&mode=pro' },
@@ -571,6 +610,7 @@ function startCounterSync(heroIdEntries) {
       if (browser) await browser.close().catch(() => {});
       counterCache.progress.running = false;
       counterCache.progress.lastUpdated = new Date().toISOString();
+      saveCacheToDisk();
       counterSyncInProgress = null;
     }
   })();
@@ -725,8 +765,7 @@ async function buildMergedMeta() {
 
 app.get('/api/meta', async (req, res) => {
   const forceRefresh = req.query.refresh === 'true';
-  const isFresh = cache.data && Date.now() - cache.updatedAt < CACHE_TTL_MS;
-  if (!forceRefresh && isFresh) {
+  if (!forceRefresh && cache.data) {
     return res.json({
       cached: true,
       ...cache.data,
@@ -740,6 +779,7 @@ app.get('/api/meta', async (req, res) => {
         if (data.heroes.length > 0) {
           cache.data = data;
           cache.updatedAt = Date.now();
+          saveCacheToDisk();
         }
         return data;
       })
@@ -779,5 +819,5 @@ app.get('/api/synergies', (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v13 (hardcoded Pro counters PDF + live mlbb.gg stats & synergies) running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v15 (hardcoded Pro counters & synergies + persistent last-synced stats) running on port ${PORT}`);
 });
