@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MLBB Draft Coach v21</title>
   <style>
     :root {
@@ -47,7 +47,7 @@
     .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; letter-spacing: 0.3px; min-width: 0; }
     .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
     .brand-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .brand small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 195px; }
+    .brand small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 195px; }
     .top-controls { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 
     button, select, input {
@@ -60,7 +60,7 @@
     button.btn-ghost { background: transparent; }
     button.btn-blue { background: var(--blue); color: #051221; border-color: var(--blue); }
     button.btn-red { background: rgba(251,113,133,0.12); color: var(--red); border-color: rgba(251,113,133,0.35); }
-    button.btn-mini { padding: 3px 8px; font-size: 10px; border-radius: 6px; }
+    button.btn-mini { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
     button.btn-mini.active { background: rgba(56,189,248,0.2); border-color: var(--blue); color: #7dd3fc; }
     button.btn-mini.gold { background: rgba(250,204,21,0.16); border-color: rgba(250,204,21,0.45); color: var(--gold); }
     select, input { padding: 7px 10px; }
@@ -76,13 +76,13 @@
       display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; gap: 8px;
     }
     .turn-pill {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+      font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px;
       padding: 4px 10px; border-radius: 999px;
       background: var(--surface-2); border: 1px solid var(--border);
     }
     .turn-pill.blue { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
     .turn-pill.red { color: var(--red); border-color: var(--red); background: var(--red-soft); }
-    .side-toggle { font-size: 11px; color: var(--muted); cursor: pointer; }
+    .side-toggle { font-size: 12.5px; color: var(--muted); cursor: pointer; }
     .side-toggle strong { color: var(--text); }
 
     .ban-row {
@@ -90,12 +90,12 @@
     }
     .ban-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
     .ban-group.ranked { grid-template-columns: repeat(3, 1fr); }
-    .ban-vs { font-size: 9px; text-align: center; color: var(--muted); font-weight: 700; }
+    .ban-vs { font-size: 12px; text-align: center; color: var(--muted); font-weight: 700; }
     .ban-slot {
       height: 30px; border-radius: 6px;
       border: 1px dashed rgba(148,163,184,0.28);
       background: rgba(255,255,255,0.02);
-      font-size: 9px; font-weight: 600; color: var(--muted);
+      font-size: 12px; font-weight: 600; color: var(--muted);
       display: flex; align-items: center; justify-content: center;
       padding: 0 3px; text-align: center; cursor: pointer;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -115,7 +115,7 @@
     .team-col { display: flex; flex-direction: column; gap: 6px; }
     .team-title {
       display: flex; justify-content: space-between; align-items: center;
-      font-size: 10px; font-weight: 800; letter-spacing: 0.7px; padding: 0 4px 2px;
+      font-size: 12px; font-weight: 800; letter-spacing: 0.7px; padding: 0 4px 2px;
     }
     .team-title.blue { color: var(--blue); }
     .team-title.red { color: var(--red); }
@@ -133,10 +133,10 @@
       box-shadow: 0 0 0 1px rgba(250,204,21,0.45);
     }
     .p-name { font-size: 13px; font-weight: 700; line-height: 1.15; }
-    .p-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
-    .p-empty { font-size: 11px; color: rgba(148,163,184,0.45); font-weight: 600; }
+    .p-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .p-empty { font-size: 12.5px; color: rgba(148,163,184,0.45); font-weight: 600; }
     .tier-chip {
-      font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      font-size: 12px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
       background: rgba(250,204,21,0.14); color: var(--gold); flex-shrink: 0;
     }
     .tier-chip.SS { background: rgba(251,113,133,0.22); color: #fda4af; }
@@ -155,12 +155,12 @@
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
     }
     .goal-comp-title {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.04em; color: #5eead4; text-transform: uppercase;
+      font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #5eead4; text-transform: uppercase;
     }
-    .goal-comp-sub { font-size: 10px; color: var(--muted); font-weight: 600; }
+    .goal-comp-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
     .goal-comp-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .goal-comp-odds {
-      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
       background: rgba(52,211,153,0.18); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.38);
     }
     .goal-comp-odds.even { background: rgba(250,204,21,0.15); color: #fde047; border-color: rgba(250,204,21,0.35); }
@@ -173,7 +173,7 @@
       .goal-comp-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .goal-slot {
-      font-size: 11px; padding: 5px 7px; border-radius: 8px;
+      font-size: 12.5px; padding: 5px 7px; border-radius: 8px;
       background: rgba(15,23,42,0.8); border: 1px solid rgba(148,163,184,0.22);
       color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 1px;
       min-width: 0;
@@ -182,21 +182,21 @@
     .goal-slot.locked { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.16); cursor: default; }
     .goal-slot.next-target { border-color: rgba(250,204,21,0.65); background: rgba(250,204,21,0.1); }
     .goal-slot.upgraded { border-color: rgba(45,212,191,0.8); box-shadow: 0 0 0 1px rgba(45,212,191,0.3); }
-    .gs-top { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-    .gs-name { font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .gs-why { font-size: 9px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gs-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .gs-name { font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gs-why { font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .goal-diff-bar {
       margin-top: 7px; padding: 5px 8px; border-radius: 7px;
       background: rgba(45,212,191,0.1); border: 1px solid rgba(45,212,191,0.25);
-      font-size: 10px; color: #99f6e4; line-height: 1.35;
+      font-size: 12px; color: #99f6e4; line-height: 1.35;
     }
     .goal-diff-bar.pivot {
       background: rgba(251,146,60,0.12); border-color: rgba(251,146,60,0.32); color: #fed7aa;
     }
     .odds-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .odds-pill {
-      font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
       background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--muted);
     }
     .odds-pill.pos { color: #6ee7b7; border-color: rgba(52,211,153,0.35); background: rgba(52,211,153,0.1); }
@@ -208,10 +208,10 @@
       margin: 12px 2px 7px; flex-wrap: wrap;
     }
     .section-head h2 {
-      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      font-size: 12.5px; font-weight: 800; text-transform: uppercase;
       letter-spacing: 0.7px; color: var(--muted);
     }
-    .section-head span { font-size: 11px; color: var(--muted); }
+    .section-head span { font-size: 12.5px; color: var(--muted); }
     .head-actions { display: flex; gap: 5px; align-items: center; }
 
     .coach-strip {
@@ -234,14 +234,14 @@
     .rec-hero { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .badge {
-      font-size: 8.5px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      font-size: 12px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
       text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0;
     }
     .badge.TRIPLE { background: linear-gradient(90deg, rgba(250,204,21,0.28), rgba(45,212,191,0.28)); color: #fef08a; border: 1px solid rgba(250,204,21,0.55); }
     .badge.META-N { background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.38); }
     .badge.NUANCE { background: rgba(45,212,191,0.22); color: var(--teal); border: 1px solid rgba(45,212,191,0.35); }
     .mcn-row { display: inline-flex; gap: 3px; align-items: center; margin-top: 3px; }
-    .mcn { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 4px; border: 1px solid rgba(148,163,184,0.22); color: rgba(148,163,184,0.42); background: rgba(15,23,42,0.5); letter-spacing: 0.2px; }
+    .mcn { font-size: 12px; font-weight: 800; padding: 1px 4px; border-radius: 4px; border: 1px solid rgba(148,163,184,0.22); color: rgba(148,163,184,0.42); background: rgba(15,23,42,0.5); letter-spacing: 0.2px; }
     .mcn.on-m { color: #fde047; border-color: rgba(250,204,21,0.55); background: rgba(250,204,21,0.14); }
     .mcn.on-c { color: #fda4af; border-color: rgba(251,113,133,0.55); background: rgba(251,113,133,0.14); }
     .mcn.on-n { color: #5eead4; border-color: rgba(45,212,191,0.55); background: rgba(45,212,191,0.14); }
@@ -254,11 +254,11 @@
     .badge.PRIO { background: rgba(148,163,184,0.18); color: #cbd5e1; }
     .badge.BAN { background: rgba(251,146,60,0.2); color: var(--orange); }
 
-    .rec-why { font-size: 10px; color: #cbd5e1; line-height: 1.3; min-height: 26px; }
-    .rec-nuance-line { font-size: 9.5px; color: var(--teal); line-height: 1.25; margin-top: 2px; font-weight: 600; }
+    .rec-why { font-size: 12px; color: #cbd5e1; line-height: 1.3; min-height: 26px; }
+    .rec-nuance-line { font-size: 12px; color: var(--teal); line-height: 1.25; margin-top: 2px; font-weight: 600; }
     .rec-stat {
       display: flex; justify-content: space-between; align-items: center;
-      font-size: 9.5px; font-weight: 700; color: var(--blue); margin-top: 5px;
+      font-size: 12px; font-weight: 700; color: var(--blue); margin-top: 5px;
     }
     .rec-delta { color: var(--green); }
     .rec-delta.neg { color: var(--red); }
@@ -270,7 +270,7 @@
     .lane-pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
     .lane-pills::-webkit-scrollbar { display: none; }
     .lane-pill {
-      flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 11px;
+      flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 12.5px;
       background: var(--surface); border: 1px solid var(--border); color: var(--muted);
     }
     .lane-pill.active { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
@@ -284,8 +284,8 @@
     .hero-card.used { opacity: 0.25; pointer-events: none; }
     .hero-card.goal-hl { border-color: rgba(45,212,191,0.55); }
     .hc-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hc-meta { font-size: 9px; color: var(--muted); margin-top: 2px; }
-    .hc-tier { display: inline-block; margin-top: 3px; font-size: 9px; font-weight: 800; color: var(--gold); }
+    .hc-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .hc-tier { display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 800; color: var(--gold); }
 
     /* Panels & Coach Detail */
     .panel {
@@ -299,7 +299,7 @@
     .list-item.pinned { border-color: var(--gold); }
     .chip-row { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
     .mini-chip {
-      font-size: 9.5px; padding: 2px 6px; border-radius: 5px; font-weight: 600;
+      font-size: 12px; padding: 2px 6px; border-radius: 5px; font-weight: 600;
       background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid var(--border);
     }
     .mini-chip.c { color: #fda4af; border-color: rgba(251,113,133,0.35); background: rgba(251,113,133,0.1); }
@@ -310,26 +310,26 @@
     .mini-chip.w { color: #fed7aa; border-color: rgba(251,146,60,0.4); background: rgba(251,146,60,0.12); }
 
     .bar-row { margin-bottom: 11px; }
-    .bar-top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 4px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
     .bar-track { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; display: flex; }
     .bar-b { background: var(--blue); height: 100%; transition: width 0.25s; }
     .bar-r { background: var(--red); height: 100%; margin-left: auto; transition: width 0.25s; }
 
     .role-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .rchip { font-size: 10px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .rchip { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
     .rchip.ok { border-color: rgba(52,211,153,0.45); color: var(--green); background: rgba(52,211,153,0.1); }
 
     .audit-item {
-      font-size: 11px; line-height: 1.35; padding: 7px 9px; border-radius: 8px;
+      font-size: 12.5px; line-height: 1.35; padding: 7px 9px; border-radius: 8px;
       margin-bottom: 6px; border: 1px solid var(--border); background: var(--surface-2);
     }
     .audit-item.warn { border-color: rgba(251,146,60,0.42); background: rgba(251,146,60,0.08); color: #fed7aa; }
     .audit-item.good { border-color: rgba(52,211,153,0.4); background: rgba(52,211,153,0.08); color: #a7f3d0; }
     .audit-item.info { border-color: rgba(56,189,248,0.35); background: rgba(56,189,248,0.07); color: #bae6fd; }
 
-    .lane-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 4px; }
+    .lane-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px; }
     .lane-table th, .lane-table td { padding: 6px 5px; border-bottom: 1px solid var(--border); text-align: left; }
-    .lane-table th { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .lane-table th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
     .prio-b { color: var(--blue); font-weight: 800; }
     .prio-r { color: var(--red); font-weight: 800; }
     .prio-e { color: var(--muted); font-weight: 700; }
@@ -346,7 +346,7 @@
     }
     .bottom-nav button {
       border: none; border-radius: 0; background: transparent;
-      color: var(--muted); padding: 12px 4px; font-size: 11px; font-weight: 700;
+      color: var(--muted); padding: 12px 4px; font-size: 12.5px; font-weight: 700;
     }
     .bottom-nav button.active { color: var(--blue); box-shadow: inset 0 2px 0 var(--blue); }
 
@@ -357,7 +357,20 @@
         border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
       }
     }
-    .muted-note { font-size: 11px; color: var(--muted); }
+    .muted-note { font-size: 12.5px; color: var(--muted); }
+    [role="button"]:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    @media (max-width: 520px) {
+      .ban-row { grid-template-columns: 1fr; }
+      .ban-vs { display: none; }
+      .ban-slot { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
+    /* Keep the stats date readable on phones */
+    @media (max-width: 520px) {
+      .topbar { flex-wrap: wrap; }
+      .brand small { max-width: none; }
+      .top-controls { width: 100%; justify-content: flex-end; }
+    }
   </style>
 </head>
 <body>
@@ -365,8 +378,8 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:10px;color:var(--gold);font-weight:700;">v21</span>
-        <small id="statusText">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
+        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v21</span>
+        <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
     <div class="top-controls">
@@ -375,6 +388,7 @@
         <option value="ranked">Ranked (6 Ban)</option>
       </select>
       <button class="btn-ghost" onclick="syncLiveMeta(true)" title="Refresh live stats">Sync</button>
+      <button id="undoBtn" class="btn-ghost" onclick="undoDraft()">Undo</button>
       <button class="btn-red" onclick="resetDraft()">Reset</button>
     </div>
   </header>
@@ -392,6 +406,7 @@
       <div class="ban-card">
         <div class="turn-header">
           <div id="turnPill" class="turn-pill blue">BLUE BAN 1</div>
+          <button id="poolBtn" class="btn-mini" onclick="togglePool()"></button>
           <div class="side-toggle" onclick="toggleMySide()">My Team: <strong id="mySideLabel">Blue</strong> ⇄</div>
         </div>
         <div class="ban-row">
@@ -585,6 +600,110 @@
     const HYPER_DASH_THREATS = new Set(['Fanny','Ling','Hayabusa','Lancelot','Hirara','Joy','Suyou','Nolan','Wanwan','Harith']);
     const HEAVY_HEALERS = new Set(['Estes','Floryn','Rafaela','Uranus','Alice','Fredrinn','Yu Zhong']);
 
+    // --- BUNDLED SNAPSHOT: all ranks, 23 Dec 2026. Stats: mlbb.io. Tiers: mlbbdex.com (C if unlisted) ---
+    const SNAPSHOT_DATE = '2026-12-23';
+    const SNAPSHOT_ROWS = "Marcel 59.53 .29 39.41|Argus 57.6 .68 2.5|Khufra 56.56 .49 3.61|Floryn 56.26 1.01 14.66|Bruno 56.2 .96 2.18|Diggie 56.02 .2 5.17|Lolita 55.55 .07 .15|Rafaela 55.46 .65 4.6|Minotaur 55.17 .87 6.81|Popol and Kupa 54.39 .37 .38|Masha 54.27 .22 6.27|Ling 53.88 .69 .67|Minsitthar 53.73 .63 2.98|Edith 53.53 .26 .15|Melissa 53.52 .57 .85|Aulus 53.46 .37 2.11|Valir 53.43 1.18 4.63|Guinevere 53.38 1.32 4.46|Xavier 53.19 1.98 2.96|Natan 53.16 .62 .49|Carmilla 53.15 1.25 17.83|Bane 53.02 .35 .24|Aldous 52.89 .6 .88|Irithel 52.72 .42 .22|Hirara 52.65 .76 61.01|Lukas 52.41 .84 15.07|Benedetta 52.27 .47 .49|Silvanna 52.25 .88 1.42|Belerick 52.02 1.66 46.25|Yve 51.98 .04 .03|Zhask 51.98 .3 .28|Lunox 51.89 .71 1.65|Gord 51.87 .5 .34|Estes 51.85 .61 42.15|Sun 51.81 1.59 42.1|Hanabi 51.79 2.37 2.7|Gloo 51.78 .57 21.1|Kagura 51.71 .65 .82|Cyclops 51.64 .62 .31|Fredrinn 51.63 .48 1.41|Kalea 51.46 .54 6.83|Suyou 51.42 1.53 3.62|Uranus 51.4 .47 .63|Obsidia 51.17 1.9 39.24|Terizla 51.02 .36 .19|Atlas 50.99 .63 3.31|Kadita 50.99 .74 1.47|Zetian 50.99 1.46 2.62|Khaleed 50.88 .11 .1|Ruby 50.86 .42 .46|Joy 50.85 .28 .98|Yi Sun-shin 50.85 1.11 1.88|Clint 50.74 .7 .5|Natalia 50.71 .32 1.81|Kaja 50.66 .6 10.84|Moskov 50.63 .83 .22|Alice 50.58 .76 12.09|Brody 50.55 .7 .82|Paquito 50.52 1.03 4.77|X.Borg 50.49 .5 1.28|Lapu-Lapu 50.43 .52 .43|Leomord 50.4 .21 .39|Phoveus 50.39 .32 1.08|Beatrix 50.34 .65 .47|Saber 50.3 1.24 29.44|Selena 50.25 1.05 1.74|Badang 50.24 1.27 3.37|Zhuxin 50.19 .15 .23|Wanwan 50.18 .31 .56|Barats 50.16 .32 .61|Akai 50.11 .28 .64|Angela 50.09 1.81 12.07|Roger 50.05 .2 .06|Eudora 49.9 1.71 24.3|Sora 49.9 .75 4.28|Cecilion 49.88 .54 .11|Faramis 49.87 .07 .25|Hanzo 49.86 .32 2.64|Hilda 49.79 .57 10.06|Vale 49.68 .44 .14|Harith 49.63 .15 .05|Jawhead 49.62 .48 .52|Yu Zhong 49.48 .73 1.03|Alucard 49.45 .44 .23|Novaria 49.38 1.21 2.16|Karrie 49.36 .58 .83|Freya 49.34 .89 9.76|Hylos 49.34 .23 .16|Ixia 49.24 .81 .65|Claude 49.08 .68 .18|Odette 48.9 .52 .19|Julian 48.82 .61 .54|Lylia 48.81 .51 .3|Lesley 48.71 2.17 8.45|Esmeralda 48.7 .85 2.36|Vexana 48.67 1.19 .62|Johnson 48.66 .79 1.57|Arlott 48.64 .53 .83|Gusion 48.57 1.17 2.46|Miya 48.48 2.09 2.31|Aamon 48.46 .69 2.05|Hayabusa 48.39 .75 1.15|Layla 48.35 1.21 .9|Yin 48.34 .72 1.69|Aurora 48.31 .73 .34|Karina 48.22 1 9.89|Cici 48.08 .42 .74|Dori 48.06 .83 30.78|Thamuz 47.86 .92 1.76|Kimmy 47.79 .63 .36|Chip 47.66 .04 .26|Chang'e 47.59 .53 .19|Mathilda 47.47 .22 .88|Harley 47.43 .76 1.69|Alpha 47.13 1.07 .49|Luo Yi 47.13 .13 .05|Zilong 47.02 1.47 1.39|Nolan 46.92 1.39 24.78|Lancelot 46.83 .9 1.5|Martis 46.82 .63 .38|Helcurt 46.77 .66 3.53|Pharsa 46.7 .26 .12|Dyrroth 46.64 1.42 1.14|Grock 46.58 .33 .52|Nana 46.55 1.4 2.12|Baxia 46.27 .04 .08|Chou 45.05 1.05 3.01|Tigreal 44.43 1.99 5.37|Valentina 44.41 .17 .1|Balmond 44.06 .52 .3|Gatotkaca 44 .46 .24|Fanny 43.99 .6 1.86|Franco 43.55 1.16 3.18|Granger 43.49 1.43 1.77";
+    const SNAPSHOT_TIERS = {"S+":"Hirara,Belerick,Sun,Estes,Obsidia,Floryn,Saber,Carmilla,Gloo,Minotaur,Lukas,Bruno,Rafaela,Marcel,Argus,Khufra,Diggie,Masha","S":"Dori,Eudora,Guinevere,Valir,Nolan,Xavier,Alice,Minsitthar,Kaja,Ling,Melissa,Kalea,Popol and Kupa,Aulus,Natan,Bane,Edith,Lolita","A":"Angela,Hilda,Hanabi,Silvanna,Freya,Aldous,Suyou,Irithel,Lunox,Paquito,Zetian,Benedetta,Atlas,Fredrinn,Kagura,Gord,Cyclops,Kadita,Uranus,Zhask,Yi Sun-shin,Karina,Sora,Badang,Lesley,Natalia,Terizla,Brody,X.Borg,Clint,Ruby,Selena,Lapu-Lapu,Moskov,Phoveus,Joy,Khaleed,Yve,Leomord","B":"Hanzo,Beatrix,Barats,Wanwan,Novaria,Yu Zhong,Cecilion,Jawhead,Karrie,Alucard,Vale,Ixia,Esmeralda,Arlott,Johnson,Aamon,Claude,Gusion,Lylia,Odette,Julian,Yin,Miya,Hayabusa,Vexana,Cici,Aurora,Thamuz,Layla,Akai,Zhuxin,Roger,Faramis,Harith,Chip,Hylos"};
+    const nameKey = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+    const SNAP = {};
+    SNAPSHOT_ROWS.split('|').forEach(row => {
+      const p = row.split(' ');
+      const [wr, pr, br] = p.splice(-3).map(v => Number(v) / 100);
+      SNAP[nameKey(p.join(' '))] = { wr, pr, br, tier: 'C' };
+    });
+    Object.entries(SNAPSHOT_TIERS).forEach(([tier, names]) => names.split(',').forEach(n => { SNAP[nameKey(n)].tier = tier; }));
+    function applySnapshot() {
+      HEROES.forEach(h => {
+        const s = SNAP[nameKey(h.name)] || {};
+        h.wr = s.wr ?? null; h.pr = s.pr ?? null; h.br = s.br ?? null; h.tier = s.tier ?? null;
+        h.banScore = s.br != null ? Math.round(s.br * 100) : null;
+        h.prio = s.br != null ? Math.min(100, Math.round(s.pr * 100 + s.br * 60)) : null;
+        h.sources = [];
+      });
+    }
+
+    // --- OUR TEAM'S HERO POOLS ---
+    const TEAM_POOL = {
+      EXP: 'Yu Zhong,Freya,Barats,Phoveus,Masha,Lapu-Lapu,Sora,Paquito,Lukas,Cici,Guinevere,Terizla,Belerick,Carmilla',
+      Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Saber,Fredrinn,Lukas',
+      Mid: 'Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian',
+      Roam: 'Tigreal,Estes,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur',
+      Gold: 'Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude'
+    };
+    const TEAM_ROLES = {};
+    Object.entries(TEAM_POOL).forEach(([lane, names]) => names.split(',').forEach(n => (TEAM_ROLES[n] ||= []).push(lane)));
+    let poolOn = true;
+
+    // For our side only, a hero plays the lanes our team plays it in.
+    function heroFor(side, h) {
+      const lanes = poolOn && side === mySide && TEAM_ROLES[h.name];
+      return lanes ? { ...h, role: lanes.includes(h.role) ? h.role : lanes[0], viableRoles: lanes } : h;
+    }
+    // Heroes that may be suggested for a lane. Falls back to everyone if our pool for it is all gone.
+    function candidatesFor(side, lane, used) {
+      const open = HEROES.filter(h => !used.has(h.name));
+      if (poolOn && side === mySide) {
+        const ours = open.filter(h => TEAM_ROLES[h.name]?.includes(lane)).map(h => heroFor(side, h));
+        if (ours.length) return ours;
+      }
+      return open.filter(h => (h.viableRoles || [h.role]).includes(lane));
+    }
+    function togglePool() { poolOn = !poolOn; prevGoalBySide = { blue: null, red: null }; goalDiffLog = []; render(); }
+
+    // --- SAVED DRAFT & UNDO ---
+    const DRAFT_KEY = 'mlbb_draft_v1';
+    let undoStack = [];
+    function pushUndo() {
+      undoStack.push(JSON.stringify({ mode, state }));
+      if (undoStack.length > 50) undoStack.shift();
+    }
+    function saveDraft() {
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, state, mySide, pinnedCompId, poolOn, undoStack })); } catch {}
+      document.getElementById('undoBtn').disabled = !undoStack.length;
+      document.getElementById('poolBtn').textContent = `Team pool: ${poolOn ? 'On' : 'Off'}`;
+      document.getElementById('modeSelect').value = mode;
+      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'Blue' : 'Red';
+    }
+    // Ignore anything saved that does not fit the current format.
+    function useDraft(d) {
+      if (!d || !SEQUENCES[d.mode] || !d.state) return false;
+      const bans = d.mode === 'mpl' ? 5 : 3;
+      const ok = ['blueBans', 'redBans', 'bluePicks', 'redPicks'].every(k => Array.isArray(d.state[k])
+        && d.state[k].length === (k.endsWith('Bans') ? bans : 5) && d.state[k].every(n => n === null || HERO_BY_NAME[n]));
+      if (ok) { mode = d.mode; state = d.state; }
+      return ok;
+    }
+    function loadDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+        if (!useDraft(d)) return;
+        mySide = d.mySide === 'red' ? 'red' : 'blue';
+        pinnedCompId = d.pinnedCompId || null;
+        poolOn = d.poolOn !== false;
+        undoStack = Array.isArray(d.undoStack) ? d.undoStack : [];
+      } catch {}
+    }
+    function undoDraft() {
+      if (!undoStack.length || !useDraft(JSON.parse(undoStack.pop()))) return;
+      prevGoalBySide = { blue: null, red: null };
+      goalDiffLog = []; lastDiffHighlight = new Set(); currentGoalComp = null;
+      render();
+    }
+
+    // --- KEYBOARD ACCESS for tappable non-buttons ---
+    function enhanceTappables() {
+      document.querySelectorAll('[onclick]:not(button):not(select):not(input)').forEach(el => {
+        const inert = el.matches('.used, .ban-slot:not(.filled)') || el.querySelector('.p-empty');
+        el.setAttribute('role', 'button');
+        el.tabIndex = inert ? -1 : 0;
+        el.setAttribute('aria-disabled', inert ? 'true' : 'false');
+      });
+    }
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[role="button"][onclick]')) { e.preventDefault(); e.target.click(); }
+    });
+    new MutationObserver(enhanceTappables).observe(document.body, { childList: true, subtree: true });
+
     let mode = 'mpl';
     let mySide = 'blue';
     let activeLane = 'ALL';
@@ -619,8 +738,12 @@
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     }
 
-    function changeMode(v) { mode = v; resetDraft(); }
+    function changeMode(v) { pushUndo(); mode = v; clearDraft(); }
     function resetDraft() {
+      if (Object.values(state).some(list => list.some(Boolean))) pushUndo();
+      clearDraft();
+    }
+    function clearDraft() {
       state = emptyState();
       prevGoalBySide = { blue: null, red: null };
       goalDiffLog = [];
@@ -668,6 +791,7 @@
     function assignHero(name) {
       const step = getStep();
       if (!step || getUsed().has(name)) return;
+      pushUndo();
       const arr = step.type === 'ban' ? state[step.side + 'Bans'] : state[step.side + 'Picks'];
       arr[step.idx] = name;
       render();
@@ -683,7 +807,7 @@
 
     function clearSlot(type, side, idx) {
       const arr = type === 'ban' ? state[side + 'Bans'] : state[side + 'Picks'];
-      if (arr[idx]) { arr[idx] = null; render(); }
+      if (arr[idx]) { pushUndo(); arr[idx] = null; render(); }
     }
 
     function tierClass(t) {
@@ -961,75 +1085,64 @@
       };
     }
 
-    function evaluateTeamOdds(allies, enemies) {
-      let directFor = 0, directAgainst = 0;
-      let nuanceFor = 0, nuanceAgainst = 0;
-      let synTotal = 0;
-      let metaWr = 0;
-
-      for (const a of allies) {
-        if (a.wr != null) metaWr += (a.wr - 0.5) * 40;
-        if (a.tier && TIER_ODDS_BONUS[a.tier.toUpperCase()] != null) metaWr += TIER_ODDS_BONUS[a.tier.toUpperCase()];
-        for (const e of enemies) {
-          directFor += counterWeight(a, e) * 0.13;
-          directAgainst += counterWeight(e, a) * 0.12;
-        }
-        const nc = evaluateCompCounters(a, enemies, allies);
-        nuanceFor += Math.min(34, nc.score * 0.52) * 0.19;
+    // Raw strength of one team against another. Both teams go through this same function.
+    function scoreSide(team, opp) {
+      let direct = 0, nuance = 0, synergy = 0, meta = 0;
+      for (const a of team) {
+        if (a.wr != null) meta += (a.wr - 0.5) * 40;
+        if (a.tier && TIER_ODDS_BONUS[a.tier.toUpperCase()] != null) meta += TIER_ODDS_BONUS[a.tier.toUpperCase()];
+        for (const e of opp) direct += counterWeight(a, e) * 0.125;
+        const nc = evaluateCompCounters(a, opp, team);
+        nuance += Math.min(34, nc.score * 0.52) * 0.18;
       }
-      for (const e of enemies) {
-        if (e.wr != null) metaWr -= (e.wr - 0.5) * 40;
-        if (e.tier && TIER_ODDS_BONUS[e.tier.toUpperCase()] != null) metaWr -= TIER_ODDS_BONUS[e.tier.toUpperCase()];
-        const ncE = evaluateCompCounters(e, allies, enemies);
-        nuanceAgainst += Math.min(34, ncE.score * 0.52) * 0.17;
-      }
-      for (let i = 0; i < allies.length; i++) {
-        for (let j = i + 1; j < allies.length; j++) {
-          synTotal += synWeight(allies[i], allies[j]) * 0.085;
-        }
+      for (let i = 0; i < team.length; i++) {
+        for (let j = i + 1; j < team.length; j++) synergy += synWeight(team[i], team[j]) * 0.085;
       }
 
       // Comp quality score (structure, engage/disengage, damage split, scaling balance)
       let quality = 0;
-      const sh = analyzeTeamShape(allies);
-      const esh = analyzeTeamShape(enemies);
-      if (allies.length >= 2) {
+      const sh = analyzeTeamShape(team);
+      const osh = analyzeTeamShape(opp);
+      if (team.length >= 2) {
         if (sh.tank >= 1) quality += 1.4;
-        else if (allies.length >= 4) quality -= 2.4;
+        else if (team.length >= 4) quality -= 2.4;
         if (sh.mag >= 1 && sh.phys >= 1) quality += 1.1;
-        else if (allies.length >= 4) quality -= 1.8;
+        else if (team.length >= 4) quality -= 1.8;
         if (sh.primEng >= 1) quality += 1.1;
-        else if (allies.length >= 4) quality -= 2.0;
+        else if (team.length >= 4) quality -= 2.0;
         if (sh.primEng >= 1 && sh.followEng >= 1) quality += 0.8;
-        if (esh.hardEng >= 2 && sh.diseng >= 2) quality += 1.5;
-        else if (esh.hardEng >= 2 && sh.diseng === 0 && allies.length >= 4) quality -= 1.6;
+        if (osh.hardEng >= 2 && sh.diseng >= 2) quality += 1.5;
+        else if (osh.hardEng >= 2 && sh.diseng === 0 && team.length >= 4) quality -= 1.6;
         // Phase curve balance (don't stack 3+ hyper-late scalers into fast early enemy)
-        const lateScalers = allies.filter(a => (a.phase?.late || 3) >= 5 && (a.phase?.early || 3) <= 2).length;
+        const lateScalers = team.filter(a => (a.phase?.late || 3) >= 5 && (a.phase?.early || 3) <= 2).length;
         if (lateScalers >= 3) quality -= 2.0;
-        if (enemies.length >= 2 && esh.early >= 4.0 && sh.early >= 3.5) quality += 0.8;
+        if (opp.length >= 2 && osh.early >= 4.0 && sh.early >= 3.5) quality += 0.8;
       }
 
-      // Soft caps so percentages stay realistic and readable (balanced Meta + Counter + Nuance)
-      const dEdge = Math.max(-11, Math.min(11, directFor - directAgainst));
-      const nEdge = Math.max(-10, Math.min(10, nuanceFor - nuanceAgainst));
-      const sEdge = Math.max(0, Math.min(7.5, synTotal));
-      const qEdge = Math.max(-6, Math.min(6, quality));
-      const mEdge = Math.max(-8, Math.min(8, metaWr));
+      return { direct, nuance, synergy: Math.min(7.5, synergy), quality: Math.max(-6, Math.min(6, quality)), meta };
+    }
 
-      const rawOdds = 50 + dEdge + nEdge + sEdge + qEdge + mEdge;
-      const winOdds = Math.max(25, Math.min(78, Math.round(rawOdds * 10) / 10));
+    // Odds come only from the difference between the two sides, so A vs B and B vs A add up to 100.
+    function evaluateTeamOdds(allies, enemies) {
+      const us = scoreSide(allies, enemies);
+      const them = scoreSide(enemies, allies);
+      const edge = (key, cap) => Math.max(-cap, Math.min(cap, us[key] - them[key]));
+      const round1 = v => Math.sign(v) * Math.round(Math.abs(v) * 10) / 10;
+
+      const d = edge('direct', 11), n = edge('nuance', 10), s = edge('synergy', 7.5);
+      const q = edge('quality', 6), m = edge('meta', 8);
+      const total = d + n + s + q + m;
 
       return {
-        winOdds,
-        objectiveScore: rawOdds,
-        breakdown: {
-          direct: Math.round(dEdge * 10) / 10,
-          nuance: Math.round(nEdge * 10) / 10,
-          synergy: Math.round(sEdge * 10) / 10,
-          quality: Math.round(qEdge * 10) / 10,
-          meta: Math.round(mEdge * 10) / 10
-        }
+        winOdds: 50 + round1(Math.max(-25, Math.min(25, total))),
+        objectiveScore: 50 + total,
+        breakdown: { direct: round1(d), nuance: round1(n), synergy: round1(s), quality: round1(q), meta: round1(m) }
       };
+    }
+
+    // Odds are only meaningful once each side has made at least one real pick.
+    function bothSidesPicked() {
+      return state.bluePicks.some(Boolean) && state.redPicks.some(Boolean);
     }
 
     function computeCompIdentity(list) {
@@ -1055,7 +1168,7 @@
     // --- DYNAMIC GOAL COMP OPTIMIZER (Flex-Aware + Leverage-First + 2-Pass Swap Upgrades!) ---
     function computeGoalComp(side, used, prevGoal, options = {}) {
       const opp = side === 'blue' ? 'red' : 'blue';
-      const lockedAllies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      const lockedAllies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x));
       const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
       const lockedNames = new Set(lockedAllies.map(h => h.name));
       const lockedAssign = assignRolesBestEffort(lockedAllies);
@@ -1160,7 +1273,7 @@
         let bestWhy = '';
 
         for (const r of remainingRoles) {
-          const pool = HEROES.filter(h => !tempUsed.has(h.name) && (h.viableRoles || [h.role]).includes(r));
+          const pool = candidatesFor(side, r, tempUsed);
           for (const h of pool) {
             const ev = candidateGain(h, teamList, enemies, r);
             if (ev.score > bestScore) {
@@ -1196,7 +1309,7 @@
             let bestObj = curEv.objectiveScore + curCG.score * 0.045;
             let bestWhy = roleRationale[r];
 
-            const pool = HEROES.filter(h => !used.has(h.name) && !others.some(o => o.name === h.name) && (h.viableRoles || [h.role]).includes(r));
+            const pool = candidatesFor(side, r, used).filter(h => !others.some(o => o.name === h.name));
             for (const h of pool) {
               if (h.name === curH.name) continue;
               const cg = candidateGain(h, others, enemies, r);
@@ -1238,7 +1351,8 @@
             const nH = byRole[r];
             if (pH && nH && pH.name !== nH.name && !lockedNames.has(nH.name)) {
               const wasOut = used.has(pH.name) && !lockedNames.has(pH.name);
-              const oddsDelta = Math.round((oddsInfo.winOdds - (prevGoal.winOdds || 50)) * 10) / 10;
+              const oddsDelta = bothSidesPicked() && prevGoal.hasOdds
+                ? Math.round((oddsInfo.winOdds - prevGoal.winOdds) * 10) / 10 : null;
               changedRoles.add(r);
               diffEvents.push({
                 type: wasOut ? 'PIVOT' : 'UPGRADED',
@@ -1271,6 +1385,7 @@
         anchor: lockedAllies[0] ? lockedAllies[0].name : null,
         identity: idInfo.label,
         winOdds: oddsInfo.winOdds,
+        hasOdds: bothSidesPicked(),
         objectiveScore: oddsInfo.objectiveScore,
         breakdown: oddsInfo.breakdown,
         byRole,
@@ -1309,7 +1424,7 @@
       const side = targetSideOverride || step.side;
       const isBanStep = !targetSideOverride && step.type === 'ban';
       const opp = side === 'blue' ? 'red' : 'blue';
-      const allies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      const allies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x));
       const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
@@ -1322,6 +1437,12 @@
 
       // Candidate pool: hard-enforce legal flex-role assignment so NO impossible double-junglers!
       let candidates = HEROES.filter(h => !used.has(h.name));
+      if (!isBanStep && poolOn && side === mySide) {
+        const taken = assignRolesBestEffort(allies);
+        const ours = new Map();
+        ALL_ROLES.filter(r => !taken[r]).forEach(r => candidatesFor(side, r, used).forEach(h => ours.set(h.name, h)));
+        if (ours.size) candidates = [...ours.values()];
+      }
       if (!isBanStep && allies.length < 5) {
         const legal = candidates.filter(h => getLegalOpenRoleFor(allies, h) !== null);
         if (legal.length > 0) candidates = legal;
@@ -1364,6 +1485,12 @@
           if (threatNuance.score > 0) {
             score += Math.min(32, threatNuance.score * 0.5) * meta.counterMult;
             if (hasBanNuance) chips.push({ cls:'n', txt: `Threat: ${threatNuance.hits[0].short}` });
+          }
+
+          // Think twice before banning our own heroes
+          if (poolOn && side === mySide && TEAM_ROLES[h.name]) {
+            score -= 15;
+            chips.push({ cls:'w', txt: 'In our pool' });
           }
 
           // Enemy synergy denial
@@ -1540,7 +1667,7 @@
 
         // Compute direct odds delta if swapped into current Goal Comp
         let oddsDelta = 0;
-        if (activeGoal) {
+        if (activeGoal && bothSidesPicked()) {
           const curInRole = activeGoal.byRole[assignedRole];
           if (curInRole && curInRole.name === h.name) {
             oddsDelta = 0;
@@ -1632,14 +1759,14 @@
         }).join('');
 
         const picks = state[side + 'Picks'];
-        const assigned = assignRolesBestEffort(picks.filter(Boolean).map(getHero).filter(Boolean));
+        const assigned = assignRolesBestEffort(picks.filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x)));
         const roleOf = {};
         Object.entries(assigned).forEach(([r, h]) => { roleOf[h.name] = r; });
 
         document.getElementById(side + 'Count').textContent = `${picks.filter(Boolean).length}/5`;
         document.getElementById(side + 'Picks').innerHTML = picks.map((p, i) => {
           const active = step && step.type === 'pick' && step.side === side && step.idx === i;
-          const h = p ? getHero(p) : null;
+          const h = p ? heroFor(side, getHero(p)) : null;
           const assignedLane = h ? (roleOf[h.name] || h.role) : '';
           const flexMark = h && assignedLane !== h.role ? ' (flex)' : '';
           return `<div class="pick-slot ${side} ${active ? 'active' : ''}" onclick="clearSlot('pick','${side}',${i})">
@@ -1681,7 +1808,7 @@
 
       const latest = gc.latestDiffs && gc.latestDiffs[0] ? gc.latestDiffs[0] : (goalDiffLog[0] || null);
       const diffHtml = latest ? `<div class="goal-diff-bar ${latest.type === 'PIVOT' ? 'pivot' : ''}">
-        <strong>${latest.type === 'PIVOT' ? 'BAN/PICK PIVOT' : 'UPGRADED'} (${latest.role}):</strong> ${escHtml(latest.from)} → <strong>${escHtml(latest.to)}</strong> (${latest.delta >= 0 ? '+' : ''}${latest.delta}% odds) • ${escHtml(latest.reason)}
+        <strong>${latest.type === 'PIVOT' ? 'BAN/PICK PIVOT' : 'UPGRADED'} (${latest.role}):</strong> ${escHtml(latest.from)} → <strong>${escHtml(latest.to)}</strong> ${latest.delta == null ? '' : `(${latest.delta >= 0 ? '+' : ''}${latest.delta}% odds)`} • ${escHtml(latest.reason)}
       </div>` : '';
 
       return `<div class="goal-comp-card">
@@ -1691,13 +1818,13 @@
             <div class="goal-comp-sub">${gc.anchor ? `Anchored on ${escHtml(gc.anchor)}` : 'Preview plan — locks on your Pick 1'} • ${goalLockMode === 'auto' ? 'Auto-upgrades on enemy moves' : 'Plan kept (pivots only on bans)'}</div>
           </div>
           <div class="goal-comp-right">
-            <span class="goal-comp-odds ${oddsCls}">${gc.winOdds.toFixed(1)}% Odds</span>
+            ${gc.hasOdds ? `<span class="goal-comp-odds ${oddsCls}">${gc.winOdds.toFixed(1)}% Odds</span>` : `<span class="odds-pill">Odds after both teams pick</span>`}
             <button class="btn-mini gold" onclick="forceUpgradeGoal()" title="Re-optimize all open slots for max odds">Upgrade</button>
             <button class="btn-mini ${goalLockMode === 'keep' ? 'active' : ''}" onclick="toggleGoalLock()" title="Keep plan steady unless banned">${goalLockMode === 'keep' ? 'Kept' : 'Keep'}</button>
           </div>
         </div>
         <div class="goal-comp-row">${slotsHtml}</div>
-        ${!compact ? `<div class="odds-pills">
+        ${!compact && gc.hasOdds ? `<div class="odds-pills">
           <span class="odds-pill">Base 50%</span>
           ${pill('1v1', bd.direct)}
           ${pill('Nuance', bd.nuance)}
@@ -1719,9 +1846,9 @@
       coachGoalMount.innerHTML = buildGoalCompHtml(false);
 
       diffLogEl.innerHTML = goalDiffLog.length ? `<div style="margin-bottom:10px;">
-        <div style="font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Goal Comp Upgrade History</div>
-        ${goalDiffLog.map(d => `<div class="audit-item ${d.type === 'PIVOT' ? 'warn' : 'info'}" style="margin-bottom:4px;font-size:10px;padding:5px 8px;">
-          <strong>${d.type} (${d.role}):</strong> ${escHtml(d.from)} → ${escHtml(d.to)} (${d.delta >= 0 ? '+' : ''}${d.delta}%) • ${escHtml(d.reason)}
+        <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Goal Comp Upgrade History</div>
+        ${goalDiffLog.map(d => `<div class="audit-item ${d.type === 'PIVOT' ? 'warn' : 'info'}" style="margin-bottom:4px;font-size:12px;padding:5px 8px;">
+          <strong>${d.type} (${d.role}):</strong> ${escHtml(d.from)} → ${escHtml(d.to)} ${d.delta == null ? '' : `(${d.delta >= 0 ? '+' : ''}${d.delta}%)`} • ${escHtml(d.reason)}
         </div>`).join('')}
       </div>` : '';
 
@@ -1772,7 +1899,7 @@
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
             ${mcnHtml(r)}
-            <span style="font-size:9px;color:var(--muted);font-weight:700;">${r.hero.tier ? escHtml(r.hero.tier) : '—'}</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:700;">${r.hero.tier ? escHtml(r.hero.tier) : '—'}</span>
           </div>
           <div class="rec-why">${escHtml(r.reason)}</div>
           ${r.nuanceLine ? `<div class="rec-nuance-line">${escHtml(r.nuanceLine)}</div>` : ''}
@@ -1788,7 +1915,7 @@
             <strong style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">#${i + 1} ${escHtml(r.hero.name)} <span style="color:var(--muted);font-weight:500;">(${r.role}${r.isFlexSlot ? ' flex' : ''})</span> ${mcnHtml(r)}</strong>
             <span class="badge ${tagClass(r.tag)}">${r.tag} • ${r.score}</span>
           </div>
-          <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Goal odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
+          <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Goal odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
           ${chipsHtml ? `<div class="chip-row">${chipsHtml}</div>` : ''}
         </div>`;
       }).join('');
@@ -1799,13 +1926,13 @@
       const used = getUsed();
       const goalNames = currentGoalComp?.names || new Set();
       const list = HEROES
-        .filter(h => (activeLane === 'ALL' || (h.viableRoles || [h.role]).includes(activeLane)) && h.name.toLowerCase().includes(q))
+        .filter(h => (activeLane === 'ALL' || (h.viableRoles || [h.role]).includes(activeLane) || (poolOn && TEAM_ROLES[h.name]?.includes(activeLane))) && h.name.toLowerCase().includes(q))
         .sort((a, b) => (goalNames.has(b.name) ? 1 : 0) - (goalNames.has(a.name) ? 1 : 0) || (b.prio ?? -1) - (a.prio ?? -1) || a.name.localeCompare(b.name));
 
       document.getElementById('poolCount').textContent = `${list.length} shown`;
       document.getElementById('heroGrid').innerHTML = list.map(h => `
         <div class="hero-card ${used.has(h.name) ? 'used' : ''} ${goalNames.has(h.name) && !used.has(h.name) ? 'goal-hl' : ''}" onclick="assignHero('${escAttr(h.name)}')">
-          <div class="hc-name">${escHtml(h.name)}</div>
+          <div class="hc-name">${poolOn && TEAM_ROLES[h.name] ? '★ ' : ''}${escHtml(h.name)}</div>
           <div class="hc-meta">${escHtml((h.viableRoles || [h.role]).join('/'))}</div>
           <div class="hc-tier">${h.tier || '—'}${h.wr != null ? ' • ' + (h.wr * 100).toFixed(0) + '%' : ''}</div>
         </div>
@@ -1824,15 +1951,17 @@
       const goalOdds = currentGoalComp?.winOdds || 50;
       const bd = lockedOdds.breakdown;
       const pill = (lbl, v) => `<span class="odds-pill ${v > 0.05 ? 'pos' : (v < -0.05 ? 'neg' : '')}">${lbl} ${v > 0 ? '+' : ''}${v}%</span>`;
-      document.getElementById('analyticsOdds').innerHTML = `
+      document.getElementById('analyticsOdds').innerHTML = !bothSidesPicked()
+        ? `<div class="muted-note">Odds appear once both teams have at least one pick.</div>`
+        : `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
-            <div style="font-size:18px;font-weight:800;color:${lockedOdds.winOdds >= 52 ? 'var(--green)' : (lockedOdds.winOdds <= 48 ? 'var(--red)' : 'var(--gold)')};">${lockedOdds.winOdds.toFixed(1)}% <span style="font-size:11px;font-weight:600;color:var(--muted);">Current Locked Lineup</span></div>
+            <div style="font-size:18px;font-weight:800;color:${lockedOdds.winOdds >= 52 ? 'var(--green)' : (lockedOdds.winOdds <= 48 ? 'var(--red)' : 'var(--gold)')};">${lockedOdds.winOdds.toFixed(1)}% <span style="font-size:12.5px;font-weight:600;color:var(--muted);">Current Locked Lineup</span></div>
             <div class="odds-pills">${pill('1v1', bd.direct)}${pill('Nuance', bd.nuance)}${pill('Synergy', bd.synergy)}${pill('Comp', bd.quality)}${pill('Meta', bd.meta)}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:15px;font-weight:800;color:var(--teal);">${goalOdds.toFixed(1)}%</div>
-            <div style="font-size:10px;color:var(--muted);">With Goal Comp</div>
+            <div style="font-size:12px;color:var(--muted);">With Goal Comp</div>
           </div>
         </div>`;
 
@@ -1849,7 +1978,7 @@
             </div>`);
           }
         }
-        return `<div style="margin-bottom:8px;"><div style="font-size:10px;font-weight:800;color:${col};margin-bottom:4px;">${lbl}</div>${rows.length ? rows.join('') : '<div class="muted-note">No active multi-hero nuance edges yet.</div>'}</div>`;
+        return `<div style="margin-bottom:8px;"><div style="font-size:12px;font-weight:800;color:${col};margin-bottom:4px;">${lbl}</div>${rows.length ? rows.join('') : '<div class="muted-note">No active multi-hero nuance edges yet.</div>'}</div>`;
       };
       document.getElementById('compCounterMatrix').innerHTML = renderTeamNuance(blue, red, 'BLUE COUNTERS VS RED', 'var(--blue)') + renderTeamNuance(red, blue, 'RED COUNTERS VS BLUE', 'var(--red)');
 
@@ -1930,9 +2059,9 @@
       const cov = (team, map, label, color) => {
         const flex = team.filter(h => (h.viableRoles?.length || 1) >= 2).map(h => `${h.name} (${h.viableRoles.join('/')})`);
         return `<div style="margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:800;color:${color};">${label}</div>
+          <div style="font-size:12.5px;font-weight:800;color:${color};">${label}</div>
           <div class="role-chips">${ALL_ROLES.map(l => `<span class="rchip ${map[l] ? 'ok' : ''}">${l}${map[l] ? ': ' + escHtml(map[l].name) : ''}</span>`).join('')}</div>
-          ${flex.length ? `<div class="muted-note" style="margin-top:4px;font-size:10px;">Flex picks: ${escHtml(flex.join(' • '))}</div>` : ''}
+          ${flex.length ? `<div class="muted-note" style="margin-top:4px;font-size:12px;">Flex picks: ${escHtml(flex.join(' • '))}</div>` : ''}
         </div>`;
       };
       document.getElementById('laneCoverage').innerHTML = cov(blue, bMap, 'BLUE TEAM', 'var(--blue)') + cov(red, rMap, 'RED TEAM', 'var(--red)');
@@ -1949,12 +2078,12 @@
         <div class="list-item ${pinnedCompId === c.id ? 'pinned' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>${escHtml(c.name)}</strong>
-            <button class="${pinnedCompId === c.id ? 'btn-blue' : ''}" onclick="togglePin('${escAttr(c.id)}')" style="padding:4px 10px;font-size:10px;">
+            <button class="${pinnedCompId === c.id ? 'btn-blue' : ''}" onclick="togglePin('${escAttr(c.id)}')" style="padding:4px 10px;font-size:12px;">
               ${pinnedCompId === c.id ? 'Pinned' : 'Pin'}
             </button>
           </div>
-          <div style="font-size:11px;color:var(--blue);margin:5px 0;">${escHtml(c.heroes.join(' • '))}</div>
-          <div style="font-size:11px;color:var(--muted);">${escHtml(c.note)}</div>
+          <div style="font-size:12.5px;color:var(--blue);margin:5px 0;">${escHtml(c.heroes.join(' • '))}</div>
+          <div style="font-size:12.5px;color:var(--muted);">${escHtml(c.note)}</div>
         </div>
       `).join('');
     }
@@ -1968,6 +2097,7 @@
     }
 
     function render(forceAuto = false) {
+      const focusKey = document.activeElement?.getAttribute?.('onclick');
       const used = getUsed();
       // ALWAYS compute & update MY team's Goal Comp (never flips to enemy side!)
       currentGoalComp = computeGoalComp(mySide, used, prevGoalBySide[mySide], { forceAuto });
@@ -1978,20 +2108,46 @@
       renderPool();
       renderAnalytics();
       renderComps();
+      saveDraft();
+      enhanceTappables();
+      // Re-rendering replaces elements, so put keyboard focus back.
+      if (focusKey && document.activeElement === document.body) document.querySelector(`[onclick="${CSS.escape(focusKey)}"]`)?.focus();
     }
 
     // --- LIVE META SYNC (preserves mlbb_draft_coach_last_meta_v1 localStorage!) ---
     const META_STORAGE_KEY = 'mlbb_draft_coach_last_meta_v1';
+
+    const META_STALE_MS = 6 * 60 * 60 * 1000;
+    let appliedMetaTime = 0;
+    let appliedMetaCount = 0;
+    let metaPollTimer = null;
+
+    // Always says how old the stats are; the green dot is only for fresh ones.
+    function showMetaStatus(note = '') {
+      const stale = !appliedMetaTime || Date.now() - appliedMetaTime > META_STALE_MS;
+      const when = appliedMetaTime
+        ? new Date(appliedMetaTime).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+        : 'unknown date';
+      document.getElementById('statusDot').classList.toggle('live', !stale);
+      document.getElementById('statusText').textContent =
+        `${stale ? 'Old stats' : 'Stats'}: ${when} • ${appliedMetaCount}/${HEROES.length}${note ? ' • ' + note : ''}`;
+    }
+
+    // Save and apply a server response, unless it is older than what is on screen.
+    function acceptMeta(data) {
+      if (!data || !Array.isArray(data.heroes) || !data.heroes.length) return false;
+      if ((Date.parse(data.updatedAt) || 0) < Math.max(appliedMetaTime, Date.parse(SNAPSHOT_DATE))) return false;
+      if (!applyLiveMeta(data)) return false;
+      try { localStorage.setItem(META_STORAGE_KEY, JSON.stringify(data)); } catch {}
+      return true;
+    }
 
     function applyLiveMeta(data) {
       const dot = document.getElementById('statusDot');
       const txt = document.getElementById('statusText');
       const list = Array.isArray(data.heroes) ? data.heroes : [];
 
-      HEROES.forEach(h => {
-        h.wr = null; h.pr = null; h.br = null; h.tier = null;
-        h.prio = null; h.banScore = null; h.sources = [];
-      });
+      applySnapshot();
 
       const normName = (s) => (s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
       let updated = 0;
@@ -2017,13 +2173,12 @@
       });
 
       if (updated > 0) {
-        dot.classList.add('live');
-        const pro = data.sources?.proTotal ?? 0;
-        const rk = data.sources?.rankTotal ?? 0;
-        txt.textContent = `Live 65/35: ${updated}/${HEROES.length} (Pro ${pro} • Mythic ${rk})`;
+        appliedMetaTime = Date.parse(data.updatedAt) || 0;
+        appliedMetaCount = updated;
+        showMetaStatus();
       } else {
         dot.classList.remove('live');
-        txt.textContent = `Bundled Pro matchups (${HEROES.length} heroes)`;
+        txt.textContent = 'Snapshot 23 Dec 2026 (all ranks)';
       }
       render();
       return updated;
@@ -2061,48 +2216,48 @@
       } catch {}
     }
 
-    async function syncLiveMeta(force = false) {
-      const dot = document.getElementById('statusDot');
+    async function syncLiveMeta(force = false, polls = 0) {
+      clearTimeout(metaPollTimer);
       const txt = document.getElementById('statusText');
+      if (force || !appliedMetaTime) txt.textContent = 'Syncing mlbb.gg (can take a minute)...';
       try {
-        txt.textContent = 'Syncing mlbb.gg (Pro 65% / Mythic 35%)...';
         const res = await fetch('/api/meta' + (force ? '?refresh=true' : ''));
-        if (!res.ok) throw new Error('Offline');
+        if (!res.ok) throw new Error('Unavailable');
         const data = await res.json();
-        const updated = applyLiveMeta(data);
-        if (updated > 0) {
-          try { localStorage.setItem(META_STORAGE_KEY, JSON.stringify(data)); } catch {}
-          pollLiveCounters(force);
+        if (acceptMeta(data)) pollLiveCounters(force);
+        if (appliedMetaTime) {
+          const note = data.refreshing ? 'updating'
+            : data.skipped === 'cooldown' ? 'synced recently'
+            : data.skipped === 'busy' ? 'server busy'
+            : data.refreshFailed ? 'refresh failed' : '';
+          showMetaStatus(note);
+        } else {
+          txt.textContent = 'Snapshot 23 Dec 2026 (all ranks)';
         }
+        // The server is refreshing in the background: check back for the new data.
+        if (data.refreshing && polls < 10) metaPollTimer = setTimeout(() => syncLiveMeta(false, polls + 1), 30000);
       } catch (err) {
-        dot.classList.remove('live');
-        txt.textContent = `Offline mode (Nuance + Pro matchups active)`;
+        if (appliedMetaTime) {
+          showMetaStatus('sync failed');
+        } else {
+          document.getElementById('statusDot').classList.remove('live');
+          txt.textContent = 'Snapshot 23 Dec 2026 • sync failed';
+        }
       }
     }
 
+    // Show saved stats at once, then always ask the server for newer ones.
     function loadSavedMeta() {
       try {
-        const raw = localStorage.getItem(META_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length > 0) {
-            applyLiveMeta(parsed);
-            return true;
-          }
-        }
+        const parsed = JSON.parse(localStorage.getItem(META_STORAGE_KEY) || 'null');
+        if (parsed && Array.isArray(parsed.heroes) && parsed.heroes.length && Date.parse(parsed.updatedAt) >= Date.parse(SNAPSHOT_DATE)) applyLiveMeta(parsed);
       } catch {}
-      fetch('/api/meta')
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
-          if (data && data.cached && Array.isArray(data.heroes) && data.heroes.length > 0) {
-            try { localStorage.setItem(META_STORAGE_KEY, JSON.stringify(data)); } catch {}
-            applyLiveMeta(data);
-          }
-        })
-        .catch(() => {});
-      return false;
+      syncLiveMeta(false);
     }
 
+    applySnapshot();
+    document.getElementById('statusText').textContent = 'Snapshot 23 Dec 2026 (all ranks)';
+    loadDraft();
     render();
     loadSavedMeta();
   </script>

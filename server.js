@@ -21,6 +21,11 @@ const RANK_WEIGHT = 0.35;
 const COUNTER_CONCURRENCY = 3;
 const MAX_COUNTERS_PER_HERO = 6;
 const MAX_SYNERGIES_PER_HERO = 6;
+const META_COOLDOWN_MS = 15 * 60 * 1000;
+const COUNTER_COOLDOWN_MS = 30 * 60 * 1000;
+const STALE_CHECK_MS = 15 * 60 * 1000;
+const MIN_HEROES_FIRST = 60;   // smallest result accepted when there is no cache yet
+const MIN_KEEP_RATIO = 0.8;    // a new result must keep at least this share of the last one
 
 const cache = { data: null, updatedAt: 0 };
 const counterCache = {
@@ -32,6 +37,8 @@ const synergyCache = {
 };
 let syncInProgress = null;
 let counterSyncInProgress = null;
+let lastMetaAttemptAt = 0;
+let lastCounterAttemptAt = 0;
 
 function loadCacheFromDisk() {
   try {
@@ -538,6 +545,7 @@ async function discoverHeroIds(browser, existingMap) {
  */
 function startCounterSync(heroIdEntries) {
   if (counterSyncInProgress) return counterSyncInProgress;
+  lastCounterAttemptAt = Date.now();
 
   counterSyncInProgress = (async () => {
     const queue = heroIdEntries.filter((h) => h && h.heroId);
@@ -763,37 +771,63 @@ async function buildMergedMeta() {
   };
 }
 
+function isStale() {
+  return !cache.data || Date.now() - cache.updatedAt > CACHE_TTL_MS;
+}
+
+/**
+ * The only way to start a stats scrape. Only one browser job runs at a time,
+ * and attempts (successful or not) are spaced by a cooldown.
+ */
+function requestMetaSync() {
+  if (syncInProgress) return { promise: syncInProgress };
+  if (counterSyncInProgress) return { skipped: 'busy' };
+  if (Date.now() - lastMetaAttemptAt < META_COOLDOWN_MS) return { skipped: 'cooldown' };
+
+  lastMetaAttemptAt = Date.now();
+  syncInProgress = buildMergedMeta()
+    .then((data) => {
+      const last = cache.data?.heroes;
+      const withStats = (list) => list.filter((h) => h.winRate != null).length;
+      const tooSmall = last
+        ? data.heroes.length < last.length * MIN_KEEP_RATIO || withStats(data.heroes) < withStats(last) * MIN_KEEP_RATIO
+        : data.heroes.length < MIN_HEROES_FIRST;
+      if (tooSmall) {
+        console.warn(`Rejected scrape: ${data.heroes.length} heroes (previous: ${last?.length ?? 'none'})`);
+        return null;
+      }
+      cache.data = data;
+      cache.updatedAt = Date.now();
+      saveCacheToDisk();
+      return data;
+    })
+    .catch((err) => {
+      console.warn('Meta sync failed:', err.message);
+      return null;
+    })
+    .finally(() => {
+      syncInProgress = null;
+    });
+  return { promise: syncInProgress };
+}
+
 app.get('/api/meta', async (req, res) => {
   const forceRefresh = req.query.refresh === 'true';
-  if (!forceRefresh && cache.data) {
-    return res.json({
-      cached: true,
-      ...cache.data,
-      countersProgress: counterCache.progress,
-    });
-  }
+  const job = forceRefresh || isStale() ? requestMetaSync() : {};
+  const cached = (extra) => ({ cached: true, ...cache.data, countersProgress: counterCache.progress, ...extra });
 
-  if (!syncInProgress) {
-    syncInProgress = buildMergedMeta()
-      .then((data) => {
-        if (data.heroes.length > 0) {
-          cache.data = data;
-          cache.updatedAt = Date.now();
-          saveCacheToDisk();
-        }
-        return data;
-      })
-      .finally(() => {
-        syncInProgress = null;
-      });
-  }
+  // With a cache, only an explicit Sync waits; otherwise reply now and refresh in the background.
+  if (cache.data && !forceRefresh) return res.json(cached({ refreshing: Boolean(job.promise) }));
 
-  const data = await syncInProgress;
-  res.json({ cached: false, ...data });
+  const data = job.promise ? await job.promise : null;
+  if (data && data.heroes.length > 0) return res.json({ cached: false, ...data });
+  if (cache.data) return res.json(cached({ skipped: job.skipped, refreshFailed: Boolean(job.promise) }));
+  res.status(503).json({ error: 'No stats available yet', skipped: job.skipped, heroes: [] });
 });
 
 app.get('/api/counters', (req, res) => {
-  if (req.query.refresh === 'true' && cache.data && !counterSyncInProgress) {
+  const coolingDown = Date.now() - lastCounterAttemptAt < COUNTER_COOLDOWN_MS;
+  if (req.query.refresh === 'true' && cache.data && !syncInProgress && !counterSyncInProgress && !coolingDown) {
     const entries = cache.data.heroes
       .filter((h) => h.heroId)
       .map((h) => ({ name: h.name, heroId: h.heroId }));
@@ -820,4 +854,8 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
   console.log(`MLBB Draft Coach v21 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
+  // Auto-refresh: at startup and then periodically, whenever the cache is older than CACHE_TTL_MS.
+  const refreshIfStale = () => { if (isStale()) requestMetaSync(); };
+  refreshIfStale();
+  setInterval(refreshIfStale, STALE_CHECK_MS);
 });
