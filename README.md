@@ -1,26 +1,15 @@
-# MLBB Live Draft Coach v20
+# MLBB Live Draft Coach v21
 
-Key upgrades from v18:
-- **Whole-Comp Nuance Counter Engine (`HERO_TACTICS` + `evaluateCompCounters`):** All 134 heroes are tagged with enemy archetype vulnerabilities (close-range, dive backline, dash-reliant, clump setup, sustain/heal, hard CC setters, tanks, projectiles, channels, hyper-carries, attack-speed DPS, shields, summons, immobile backlines) and comp-wide counter tools (zone/knockback, split clump, anti-dive peel, anti-dash, anti-heal, CC cleanse, tank shred, projectile block, channel interrupt, suppress, DPS reflect, anti-shield, anti-summon, backline access). Recommends heroes that counter **both** individual enemies **and** the whole enemy comp (e.g., **Akai** countering 1 hero while zoning/splitting an entire close-range dive/clump comp).
-- **Counter-First Weighting (Fixes PRIO Dominance):** Drops pure PRIO/meta weight to `0.24x` as soon as enemies are on the board, sets a sensible `0.72` counter floor so specialist counters (Akai, Diggie, Valir, Baxia, Khufra, Minsitthar, Phoveus, Lolita) aren't buried under SS-tier PRIO heroes, and guarantees Nuance/Compound & Direct Counter picks lead the recommendation strip.
-- **Upgraded Dynamic Goal Comp Optimizer (Visible on Both `Draft` & `Coach` Tabs):**
-  - Permanently anchored on **My Team (`mySide`)** so it never flips during enemy turns.
-  - Uses **bipartite flex-role matching** (`findRoleAssignment`) across all 70 flex-viable heroes (e.g., Akai `Jungle/Roam`, Kalea `Roam/EXP`, Mathilda `Roam/Mid`) with zero duplicate lanes.
-  - Optimizes for **highest projected matchup odds** via leverage-first role ordering + **2-pass coordinate-ascent swap optimization** (upgrades unlocked slots whenever a better counter/nuance comp exists).
-  - Tracks **Upgrade / Ban-Pivot Diffs** (`UPGRADED` / `PIVOT`) with exact `%` odds gain and **Auto vs. Keep Plan** lock toggle.
-  - Transparent **Odds Breakdown** (Base 50% + 1v1 + Comp Nuance + Synergy + Comp Quality + Meta WR - Enemy Risk).
-- **All 6 Whole-Comp Analysis Modules (Live in Analytics, Coach & Scoring):**
-  1. Engage & Initiation Check
-  2. Phase Curve Mapping (Early 0–6m / Mid 6–14m / Late 14m+)
-  3. Pickoff vs. Teamfight Identity (+ Win-Condition Conflict warning)
-  4. Lane-Priority Forecast (Per-lane early push prio + river rotation advantage)
-  5. Flex-Pick Ambiguity (+ early Counter Exposure flags)
-  6. Ban Value / Threat Exposure (bans protect open holes in your locked & goal comp)
-- **Bug Fix:** Fixed apostrophe escaping bug (`Chang'e`) in tap-to-pick handlers. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
-
+Key upgrades from v20:
+- **Meta-First Trifecta Scoring (`TRIPLE` = Meta + Counter + Nuance):** Restored strong meta priority (`0.90x` on reactive pick turns instead of `0.24x`, `1.15x` on blind turns) with updated `TIER_BASE` (`SS: 50`, `S+: 42`, `S: 34`, `A: 20`, `B: -6`, `C: -22`, `D: -40`) and stricter off-meta scaling (`TIER_COUNTER_MULT` drops `B: 0.58`, `C: 0.36`, `D: 0.18`).
+- **Balanced Counter & Nuance Caps:** Direct 1v1 counters are capped at `52` (scaled by tier), whole-comp nuance counters are scaled (`0.52x`) and capped at `34` (scaled by tier), so specialist nuance checks upgrade strong meta picks instead of burying them under B/C-tier heroes.
+- **Trifecta Bonus & Visual `M / C / N` Indicators:** Picks that simultaneously hit **Meta + Direct Counter + Comp Nuance** receive a **+22 Trifecta bonus** (`+12` for high-presence A-tier) and a gold/teal **`TRIPLE`** badge, plus **`M` / `C` / `N`** mini-pills on every recommendation card and detail row.
+- **Meta-First Surface Order & Bans:** On reactive pick turns, `#1` is always the true highest-scoring pick, followed by the best **Trifecta (`M+C+N`)**, **Meta + Counter**, **Meta + Nuance (`META+N`)**, **Goal Comp**, and **Synergy** picks. Ban scoring now restores meta ban-rate priority (`0.75x banScore + 0.65x meta`).
+- **Aligned Goal Comp Optimizer & Matchup Odds:** `computeGoalComp()` and `evaluateTeamOdds()` now use the same Meta-First Trifecta weights (meta odds edge widened to `±8%`, nuance capped at `±10%`).
+- **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v20-deploy.zip`.
-2. Upload all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) to your `mlbb-draft-coach` GitHub repository and commit.
-3. On **Render**, deploy as a **Docker** Web Service (Region: **Singapore**, Instance Type: **Free**, Health Check Path: `/health`).
-4. Once **Live**, open the URL on your phone, tap **Sync** once to pull and cache live stats, and add to your home screen.
+1. Unzip `mlbb-draft-coach-v21-deploy.zip`.
+2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
+3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v21**).

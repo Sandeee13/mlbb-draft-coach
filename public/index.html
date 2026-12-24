@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MLBB Draft Coach v19</title>
+  <title>MLBB Draft Coach v21</title>
   <style>
     :root {
       --bg: #070b14;
@@ -224,9 +224,11 @@
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 10px; padding: 9px 10px; cursor: pointer;
     }
+    .rec-card.top-triple { border-color: rgba(250,204,21,0.75); background: linear-gradient(155deg, rgba(250,204,21,0.12), rgba(45,212,191,0.08) 55%, var(--surface)); box-shadow: 0 0 0 1px rgba(250,204,21,0.18); }
     .rec-card.top-nuance { border-color: rgba(45,212,191,0.55); background: linear-gradient(180deg, rgba(45,212,191,0.07), var(--surface)); }
     .rec-card.top-counter { border-color: rgba(251,113,133,0.45); }
     .rec-card.top-goal { border-color: rgba(250,204,21,0.45); }
+    .rec-card.top-metan { border-color: rgba(56,189,248,0.5); background: linear-gradient(180deg, rgba(56,189,248,0.07), var(--surface)); }
     .rec-card:active { transform: scale(0.97); }
     .rec-row { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-bottom: 3px; }
     .rec-hero { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -235,7 +237,15 @@
       font-size: 8.5px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
       text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0;
     }
+    .badge.TRIPLE { background: linear-gradient(90deg, rgba(250,204,21,0.28), rgba(45,212,191,0.28)); color: #fef08a; border: 1px solid rgba(250,204,21,0.55); }
+    .badge.META-N { background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.38); }
     .badge.NUANCE { background: rgba(45,212,191,0.22); color: var(--teal); border: 1px solid rgba(45,212,191,0.35); }
+    .mcn-row { display: inline-flex; gap: 3px; align-items: center; margin-top: 3px; }
+    .mcn { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 4px; border: 1px solid rgba(148,163,184,0.22); color: rgba(148,163,184,0.42); background: rgba(15,23,42,0.5); letter-spacing: 0.2px; }
+    .mcn.on-m { color: #fde047; border-color: rgba(250,204,21,0.55); background: rgba(250,204,21,0.14); }
+    .mcn.on-c { color: #fda4af; border-color: rgba(251,113,133,0.55); background: rgba(251,113,133,0.14); }
+    .mcn.on-n { color: #5eead4; border-color: rgba(45,212,191,0.55); background: rgba(45,212,191,0.14); }
+    .mini-chip.m { color: #fde047; border-color: rgba(250,204,21,0.42); background: rgba(250,204,21,0.12); }
     .badge.COUNTER { background: rgba(251,113,133,0.2); color: var(--red); }
     .badge.GOAL { background: rgba(250,204,21,0.18); color: var(--gold); }
     .badge.SYNERGY { background: rgba(52,211,153,0.2); color: var(--green); }
@@ -355,8 +365,8 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:10px;color:var(--teal);font-weight:700;">v19</span>
-        <small id="statusText">Ready • Nuance Engine + bundled Pro matchups</small>
+        MLBB Draft Coach <span style="font-size:10px;color:var(--gold);font-weight:700;">v21</span>
+        <small id="statusText">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
     <div class="top-controls">
@@ -438,7 +448,7 @@
     <section id="tab-coach" class="tab-view">
       <div class="panel">
         <div class="section-head" style="margin-top:0;">
-          <h2>Goal Comp & Counter-Nuance Coach</h2>
+          <h2>Goal Comp & Meta-Trifecta Coach</h2>
           <span id="coachTurnLabel"></span>
         </div>
         <div id="coachGoalMount"></div>
@@ -874,42 +884,56 @@
       return { penalty: Math.min(30, penalty), warns };
     }
 
-    // --- META HELPERS (Lighter tie-breaker when reactive, gentle counter floor!) ---
-    const TIER_BASE = { 'SS': 26, 'S+': 21, 'S': 16, 'A': 9, 'B': -4, 'C': -14, 'D': -26 };
-    const TIER_META_MULT = { 'SS': 1.08, 'S+': 1.04, 'S': 1.0, 'A': 0.94, 'B': 0.80, 'C': 0.65, 'D': 0.45 };
-    // Counter floor: even B/unranked specialist counters (Diggie, Valir, Akai, Baxia, Minsitthar, Phoveus) stay viable!
-    const TIER_COUNTER_MULT = { 'SS': 1.06, 'S+': 1.03, 'S': 1.0, 'A': 0.96, 'B': 0.86, 'C': 0.72, 'D': 0.52 };
+    // --- META HELPERS (Meta-First Trifecta: Meta >> Counter > Nuance, strict off-meta filter) ---
+    const TIER_BASE = { 'SS': 50, 'S+': 42, 'S': 34, 'A': 20, 'B': -6, 'C': -22, 'D': -40 };
+    const TIER_META_MULT = { 'SS': 1.15, 'S+': 1.10, 'S': 1.04, 'A': 0.90, 'B': 0.52, 'C': 0.30, 'D': 0.15 };
+    const TIER_COUNTER_MULT = { 'SS': 1.12, 'S+': 1.07, 'S': 1.02, 'A': 0.88, 'B': 0.58, 'C': 0.36, 'D': 0.18 };
+    const TIER_ODDS_BONUS = { 'SS': 1.5, 'S+': 1.1, 'S': 0.75, 'A': 0.25, 'B': -0.35, 'C': -0.9, 'D': -1.5 };
 
     function getMetaInfo(h) {
       const tier = (h.tier || '').toUpperCase();
       const hasStats = h.wr != null || h.pr != null || h.br != null || Boolean(tier);
+      const presence = (h.pr != null && h.br != null) ? (h.pr + h.br) : null;
+      const lowPresence = presence != null && presence < 0.03;
+      const deadPresence = presence != null && presence < 0.015;
       let metaScore = 0;
       let metaMult = 1.0;
       let counterMult = 1.0;
+      let isMeta = false;
+      let isMetaViable = false;
 
       if (tier && TIER_BASE[tier] != null) {
         metaScore += TIER_BASE[tier];
         metaMult = TIER_META_MULT[tier];
         counterMult = TIER_COUNTER_MULT[tier];
+        isMeta = tier === 'SS' || tier === 'S+' || tier === 'S';
+        isMetaViable = isMeta || (tier === 'A' && !lowPresence);
       } else if (hasStats) {
         const prio = h.prio ?? 0;
         const wr = h.wr ?? 0.5;
-        if (prio >= 55 || wr >= 0.54) { metaScore += 15; metaMult = 1.0; counterMult = 1.0; }
-        else if (prio >= 30 || wr >= 0.515) { metaScore += 9; metaMult = 0.94; counterMult = 0.96; }
-        else if (prio >= 12 || wr >= 0.485) { metaScore -= 2; metaMult = 0.82; counterMult = 0.88; }
-        else { metaScore -= 14; metaMult = 0.68; counterMult = 0.74; }
+        if (prio >= 45 || (wr >= 0.53 && !lowPresence)) {
+          metaScore += 34; metaMult = 1.04; counterMult = 1.02; isMeta = true; isMetaViable = true;
+        } else if (prio >= 28 || (wr >= 0.515 && !lowPresence)) {
+          metaScore += 20; metaMult = 0.90; counterMult = 0.88; isMetaViable = true;
+        } else if (prio >= 12 || wr >= 0.485) {
+          metaScore -= 6; metaMult = 0.56; counterMult = 0.60;
+        } else {
+          metaScore -= 22; metaMult = 0.32; counterMult = 0.38;
+        }
       }
 
-      const prioScore = h.prio != null ? h.prio * 0.25 : 0;
-      const wrScore = h.wr != null ? (h.wr - 0.5) * 60 : 0;
-      const presence = (h.pr != null && h.br != null) ? (h.pr + h.br) : null;
-      const presencePenalty = presence == null ? 0 : (presence < 0.01 ? -10 : (presence < 0.03 ? -4 : 0));
+      const prioScore = h.prio != null ? h.prio * 0.55 : 0;
+      const wrScore = h.wr != null ? (h.wr - 0.5) * 130 : 0;
+      const presencePenalty = presence == null ? 0 : (deadPresence ? -20 : (lowPresence ? -10 : 0));
 
       return {
         totalMeta: metaScore + prioScore + wrScore + presencePenalty,
         metaMult,
         counterMult,
-        isSevereOffMeta: tier === 'D',
+        isMeta,
+        isMetaViable,
+        isOffMeta: hasStats && !isMetaViable,
+        isSevereOffMeta: tier === 'D' || (tier === 'C' && lowPresence),
         hasStats
       };
     }
@@ -944,17 +968,20 @@
       let metaWr = 0;
 
       for (const a of allies) {
-        if (a.wr != null) metaWr += (a.wr - 0.5) * 28; // capped gentle effect
+        if (a.wr != null) metaWr += (a.wr - 0.5) * 40;
+        if (a.tier && TIER_ODDS_BONUS[a.tier.toUpperCase()] != null) metaWr += TIER_ODDS_BONUS[a.tier.toUpperCase()];
         for (const e of enemies) {
-          directFor += counterWeight(a, e) * 0.14;
-          directAgainst += counterWeight(e, a) * 0.13;
+          directFor += counterWeight(a, e) * 0.13;
+          directAgainst += counterWeight(e, a) * 0.12;
         }
         const nc = evaluateCompCounters(a, enemies, allies);
-        nuanceFor += nc.score * 0.115;
+        nuanceFor += Math.min(34, nc.score * 0.52) * 0.19;
       }
       for (const e of enemies) {
+        if (e.wr != null) metaWr -= (e.wr - 0.5) * 40;
+        if (e.tier && TIER_ODDS_BONUS[e.tier.toUpperCase()] != null) metaWr -= TIER_ODDS_BONUS[e.tier.toUpperCase()];
         const ncE = evaluateCompCounters(e, allies, enemies);
-        nuanceAgainst += ncE.score * 0.105;
+        nuanceAgainst += Math.min(34, ncE.score * 0.52) * 0.17;
       }
       for (let i = 0; i < allies.length; i++) {
         for (let j = i + 1; j < allies.length; j++) {
@@ -982,12 +1009,12 @@
         if (enemies.length >= 2 && esh.early >= 4.0 && sh.early >= 3.5) quality += 0.8;
       }
 
-      // Soft caps so percentages stay realistic and readable
-      const dEdge = Math.max(-12, Math.min(12, directFor - directAgainst));
-      const nEdge = Math.max(-13, Math.min(13, nuanceFor - nuanceAgainst));
-      const sEdge = Math.max(0, Math.min(8, synTotal));
+      // Soft caps so percentages stay realistic and readable (balanced Meta + Counter + Nuance)
+      const dEdge = Math.max(-11, Math.min(11, directFor - directAgainst));
+      const nEdge = Math.max(-10, Math.min(10, nuanceFor - nuanceAgainst));
+      const sEdge = Math.max(0, Math.min(7.5, synTotal));
       const qEdge = Math.max(-6, Math.min(6, quality));
-      const mEdge = Math.max(-4.5, Math.min(4.5, metaWr));
+      const mEdge = Math.max(-8, Math.min(8, metaWr));
 
       const rawOdds = 50 + dEdge + nEdge + sEdge + qEdge + mEdge;
       const winOdds = Math.max(25, Math.min(78, Math.round(rawOdds * 10) / 10));
@@ -1034,37 +1061,44 @@
       const lockedAssign = assignRolesBestEffort(lockedAllies);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
-      // Candidate scoring inside Goal Comp (counters + comp nuances >> PRIO!)
+      // Candidate scoring inside Goal Comp (Meta-First Trifecta: Meta + Counter + Nuance!)
       const candidateGain = (h, curTeam, curEnemies, role) => {
         const meta = getMetaInfo(h);
         const isReactive = curEnemies.length >= 1;
-        let score = meta.totalMeta * (isReactive ? 0.25 : 0.85);
+        let score = meta.totalMeta * (isReactive ? 0.85 : 1.15);
         const reasons = [];
 
-        // 1v1 Direct Counters
+        // 1v1 Direct Counters (scaled by meta tier)
         let cFor = 0; const cNames = [];
         for (const e of curEnemies) {
           const cw = counterWeight(h, e);
           if (cw > 0) { cFor += cw; cNames.push(e.name); }
         }
         if (cFor > 0) {
-          score += Math.min(82, cFor * 1.25) * meta.counterMult;
+          score += Math.min(54, cFor * 0.85) * meta.counterMult;
           reasons.push(`vs ${cNames.slice(0,2).join('/')}`);
         }
 
-        // Whole-comp nuance counters (Akai zoning 3 close-range, etc.)
+        // Whole-comp nuance counters (capped so nuance upgrades meta heroes without replacing them with off-meta picks)
         const nc = evaluateCompCounters(h, curEnemies, curTeam);
+        const hasNuance = nc.score >= 12;
         if (nc.score > 0) {
-          score += nc.score * 1.05 * meta.counterMult;
-          reasons.push(nc.hits[0].short);
+          score += Math.min(34, nc.score * 0.52) * meta.counterMult;
+          if (hasNuance && nc.hits[0]) reasons.push(nc.hits[0].short);
         }
-        if (cFor > 0 && nc.count >= 1) score += 14; // compound bonus!
 
-        // Enemy 1v1 + nuance risk penalty
+        // Trifecta bonus: Meta + Direct Counter + Whole-Comp Nuance all at once!
+        if (meta.isMeta && cFor > 0 && hasNuance) score += 20;
+        else if (meta.isMetaViable && cFor > 0 && hasNuance) score += 10;
+        else if (cFor > 0 && hasNuance) score += Math.round(6 * meta.counterMult);
+        else if (meta.isMetaViable && cFor > 0) score += 8;
+        else if (meta.isMetaViable && hasNuance) score += 6;
+
+        // Enemy 1v1 + nuance risk penalty (gentle so strong meta heroes stay respected)
         let risk = 0;
-        for (const e of curEnemies) risk += counterWeight(e, h) * 0.72;
+        for (const e of curEnemies) risk += counterWeight(e, h) * 0.52;
         const nRisk = evaluateEnemyNuanceRisk(h, curEnemies);
-        score -= (risk + nRisk.penalty);
+        score -= Math.min(28, risk + nRisk.penalty * 0.75);
 
         // Synergy with existing locked/planned team
         let syn = 0; let bestSynName = ''; let bestSynW = 0;
@@ -1074,7 +1108,7 @@
           if (sw > bestSynW) { bestSynW = sw; bestSynName = a.name; }
         }
         if (syn > 0) {
-          score += Math.min(44, syn) * meta.metaMult;
+          score += Math.min(34, syn * 0.85) * meta.metaMult;
           if (!reasons.length && bestSynName) reasons.push(`w/ ${bestSynName}`);
         }
 
@@ -1267,7 +1301,7 @@
       return vulns;
     }
 
-    // --- MAIN RECOMMENDATION ENGINE (Counter + Comp-Nuance + Goal Comp First!) ---
+    // --- MAIN RECOMMENDATION ENGINE (Meta-First Trifecta: Meta >> Counter > Nuance!) ---
     function getRecommendations(targetSideOverride = null) {
       const step = getStep();
       if (!step) return [];
@@ -1302,119 +1336,148 @@
         const isFlexSlot = !isBanStep && assignedRole !== h.role;
         const isFlexHero = (h.viableRoles?.length || 1) >= 2;
 
-        // ---- BAN RECOMMENDATIONS (Threat-Exposure Driven!) ----
+        // ---- BAN RECOMMENDATIONS (Meta Ban Rate First + Threat Exposure!) ----
         if (isBanStep) {
-          let score = (h.banScore ?? 0) * 0.35 + meta.totalMeta * 0.25;
+          let score = (h.banScore ?? 0) * 0.75 + meta.totalMeta * 0.65;
           const chips = [];
           const threatTargets = allies.length >= 1 ? allies : Object.values(activeGoal?.byRole || {}).filter(Boolean);
+
+          if (meta.isMeta && h.tier) chips.push({ cls:'m', txt: `${h.tier} Meta` });
 
           let maxCounterLabel = '';
           let cBanTotal = 0;
           for (const a of threatTargets) {
             const lbl = counterTierLabel(h, a);
             const prefix = allies.includes(a) ? 'your' : 'goal';
-            if (lbl === 'H') { cBanTotal += 30; maxCounterLabel = maxCounterLabel || `High counter to ${prefix} ${a.name}`; }
-            else if (lbl === 'M') { cBanTotal += 19; maxCounterLabel = maxCounterLabel || `Med counter to ${prefix} ${a.name}`; }
-            else if (lbl === 'L') { cBanTotal += 10; }
+            if (lbl === 'H') { cBanTotal += 26; maxCounterLabel = maxCounterLabel || `High counter to ${prefix} ${a.name}`; }
+            else if (lbl === 'M') { cBanTotal += 16; maxCounterLabel = maxCounterLabel || `Med counter to ${prefix} ${a.name}`; }
+            else if (lbl === 'L') { cBanTotal += 8; }
           }
           if (cBanTotal > 0) {
-            score += Math.min(58, cBanTotal) * meta.counterMult;
+            score += Math.min(48, cBanTotal * 0.85) * meta.counterMult;
             chips.push({ cls:'c', txt: maxCounterLabel || 'Counters team' });
           }
 
-          // Comp-wide threat exposure check (e.g., ban Akai/Valir if we're close-range, ban Diggie if we're setter!)
+          // Comp-wide threat exposure check (ban high-meta threats that counter our comp archetype!)
           const threatNuance = evaluateCompCounters(h, threatTargets);
+          const hasBanNuance = threatNuance.score >= 12;
           if (threatNuance.score > 0) {
-            score += Math.min(52, threatNuance.score * 0.9) * meta.counterMult;
-            chips.push({ cls:'n', txt: `Threat: ${threatNuance.hits[0].short}` });
+            score += Math.min(32, threatNuance.score * 0.5) * meta.counterMult;
+            if (hasBanNuance) chips.push({ cls:'n', txt: `Threat: ${threatNuance.hits[0].short}` });
           }
 
           // Enemy synergy denial
           const dHits = enemies.filter(e => synWeight(e, h) >= 13).map(e => e.name);
           if (dHits.length) {
-            score += 14 * dHits.length;
+            score += 12 * dHits.length * meta.metaMult;
             chips.push({ cls:'w', txt: `Pairs w/ ${dHits[0]}` });
           }
 
           const metaTxt = [h.tier ? `${h.tier} tier` : null, h.wr != null ? `${(h.wr*100).toFixed(1)}% WR` : null, h.br != null ? `${(h.br*100).toFixed(0)}% BR` : null].filter(Boolean).join(' • ');
-          const mainReason = chips[0]?.txt || metaTxt || 'High threat ban';
-          const nuanceLine = chips.length > 1 ? chips[1].txt : '';
+          const mainReason = chips.find(c => c.cls === 'c')?.txt || chips.find(c => c.cls === 'n')?.txt || metaTxt || 'High threat ban';
+          const nuanceLine = (chips.find(c => c.cls === 'c') && chips.find(c => c.cls === 'n')) ? chips.find(c => c.cls === 'n').txt : '';
           return {
             hero: h, role: h.role, isFlexSlot: false, isFlexHero, score: Math.round(score),
             tag: 'BAN', reason: mainReason, nuanceLine, chips, oddsDelta: 0,
-            cHitsCount: cBanTotal > 0 ? 1 : 0, nuanceCount: threatNuance.count, sHitsCount: 0, isGoalPick: false, meta
+            cHitsCount: cBanTotal > 0 ? 1 : 0, nuanceCount: hasBanNuance ? threatNuance.count : 0, sHitsCount: 0, isGoalPick: false,
+            hasM: meta.isMetaViable, hasC: cBanTotal > 0, hasN: hasBanNuance, meta
           };
         }
 
-        // ---- PICK RECOMMENDATIONS (Counter + Whole-Comp Nuance + Goal Comp >> PRIO!) ----
-        // Drop PRIO/meta dominance drastically when enemies are on the board!
-        let score = meta.totalMeta * (isReactive ? 0.24 : 0.85);
+        // ---- PICK RECOMMENDATIONS (Meta-First Trifecta: Meta + Counter + Nuance!) ----
+        let score = meta.totalMeta * (isReactive ? 0.90 : 1.15);
         let tag = 'PRIO';
         const reasons = [];
         const chips = [];
         let nuanceLine = '';
 
-        // 1. Direct 1v1 Counters vs Enemies
+        if (meta.hasStats && h.tier) {
+          chips.push({ cls: meta.isMetaViable ? 'm' : 'w', txt: `${h.tier} tier${meta.isMeta ? ' Meta' : (meta.isOffMeta ? ' Off-Meta' : '')}` });
+        }
+
+        // 1. Direct 1v1 Counters vs Enemies (scaled strictly by meta tier)
         const cHits = [];
         let cBonus = 0;
         for (const e of enemies) {
           const lbl = counterTierLabel(h, e);
-          if (lbl === 'H') { cBonus += 38; cHits.push(`${e.name} (H)`); }
-          else if (lbl === 'M') { cBonus += 26; cHits.push(`${e.name} (M)`); }
-          else if (lbl === 'L') { cBonus += 15; cHits.push(`${e.name} (L)`); }
-          else if (lbl === 'P') { cBonus += 28; cHits.push(e.name); }
+          if (lbl === 'H') { cBonus += 26; cHits.push(`${e.name} (H)`); }
+          else if (lbl === 'M') { cBonus += 17; cHits.push(`${e.name} (M)`); }
+          else if (lbl === 'L') { cBonus += 9; cHits.push(`${e.name} (L)`); }
+          else if (lbl === 'P') { cBonus += 18; cHits.push(e.name); }
         }
-        const scaledCBonus = Math.min(88, cBonus) * meta.counterMult;
-        if (cHits.length) {
+        const scaledCBonus = Math.min(52, cBonus) * meta.counterMult;
+        const hasCounter = cHits.length > 0;
+        if (hasCounter) {
           score += scaledCBonus;
-          tag = 'COUNTER';
           reasons.push(`Counters ${cHits.slice(0,2).join(', ')}`);
           chips.push({ cls:'c', txt: `1v1: ${cHits.slice(0,2).join(', ')}` });
         }
 
-        // 2. WHOLE-COMP NUANCE COUNTERS (The Akai Effect!)
+        // 2. Whole-Comp Nuance Counters (meaningful edge capped under meta priority)
         const nc = evaluateCompCounters(h, enemies, allies);
-        const scaledNuance = Math.min(72, nc.score) * meta.counterMult;
+        const hasNuance = nc.score >= 12;
+        const scaledNuance = Math.min(34, nc.score * 0.52) * meta.counterMult;
         if (nc.score > 0) {
           score += scaledNuance;
-          nuanceLine = nc.hits.slice(0, 2).map(x => `+ ${x.short}`).join(' • ');
-          nc.hits.slice(0, 2).forEach(x => chips.push({ cls:'n', txt: x.full }));
-          if ((cHits.length > 0 && nc.count >= 1) || nc.count >= 2) {
-            score += 14; // Compound "1v1 + whole-comp nuance" bonus!
-            tag = 'NUANCE';
-          } else if (!cHits.length && nc.score >= 16) {
-            tag = 'COUNTER';
+          if (nc.hits.length) {
+            nuanceLine = nc.hits.slice(0, 2).map(x => `+ ${x.short}`).join(' • ');
+            nc.hits.slice(0, 2).forEach(x => chips.push({ cls:'n', txt: x.full }));
           }
-          if (!reasons.length) reasons.push(nc.hits[0].full);
+          if (!reasons.length && hasNuance) reasons.push(nc.hits[0].full);
         }
 
-        // 3. Reverse Counter Risk (1v1 + Comp-Nuance)
+        // 3. Trifecta & Combo Bonuses (rewards Meta + Counter + Nuance all at once!)
+        if (meta.isMeta && hasCounter && hasNuance) {
+          score += 22;
+          tag = 'TRIPLE';
+        } else if (meta.isMetaViable && hasCounter && hasNuance) {
+          score += 12;
+          tag = 'TRIPLE';
+        } else if (meta.isMetaViable && hasCounter) {
+          score += 10;
+          tag = 'COUNTER';
+        } else if (meta.isMetaViable && hasNuance) {
+          score += 8;
+          tag = 'META+N';
+        } else if (!meta.hasStats && hasCounter && hasNuance) {
+          score += 10;
+          tag = 'NUANCE';
+        } else if (hasCounter && hasNuance) {
+          score += Math.round(6 * meta.counterMult);
+          tag = 'COUNTER';
+        } else if (hasCounter) {
+          tag = 'COUNTER';
+        } else if (hasNuance && nc.score >= 18) {
+          tag = 'NUANCE';
+        }
+
+        // 4. Reverse Counter Risk (gentle 1v1 + Comp-Nuance penalty)
         let riskPenalty = 0;
         for (const e of enemies) {
           const rLbl = counterTierLabel(e, h);
-          if (rLbl === 'H') riskPenalty += 20;
-          else if (rLbl === 'M') riskPenalty += 12;
+          if (rLbl === 'H') riskPenalty += 14;
+          else if (rLbl === 'M') riskPenalty += 8;
         }
         const nRisk = evaluateEnemyNuanceRisk(h, enemies);
-        riskPenalty += nRisk.penalty;
+        riskPenalty += nRisk.penalty * 0.7;
         if (riskPenalty > 0) {
-          score -= Math.min(36, riskPenalty);
+          score -= Math.min(26, riskPenalty);
           if (nRisk.warns.length) chips.push({ cls:'w', txt: `Risk: ${nRisk.warns[0]}` });
         }
 
-        // 4. Goal Comp Fit (keeps picks aligned with highest-odds 5-hero plan!)
+        // 5. Goal Comp Fit (keeps picks aligned with Meta-First Goal Comp)
         const isGoalPick = Boolean(activeGoal && activeGoal.names.has(h.name));
         if (isGoalPick) {
-          score += 24;
+          score += 18;
           const gWhy = activeGoal.roleRationale[assignedRole] || activeGoal.roleRationale[h.role];
           chips.push({ cls:'g', txt: `Goal ${assignedRole}${gWhy ? ': ' + gWhy : ''}` });
-          if (!cHits.length && !nc.hits.length) {
+          if (tag === 'PRIO') {
             tag = 'GOAL';
             reasons.push(`Goal Comp ${assignedRole}${gWhy ? ' (' + gWhy + ')' : ''}`);
           }
         }
 
-        // 5. Synergy with Locked Allies
+        // 6. Synergy with Locked Allies
         const sHits = [];
         let sBonus = 0;
         for (const a of allies) {
@@ -1422,54 +1485,54 @@
           if (sw > 0) { sHits.push(a.name); sBonus += sw; }
         }
         if (sHits.length) {
-          score += Math.min(40, sBonus) * meta.metaMult;
+          score += Math.min(32, sBonus * 0.85) * meta.metaMult;
           chips.push({ cls:'s', txt: `Synergy: ${sHits.slice(0,2).join(', ')}` });
-          if (!cHits.length && !nc.count && !isGoalPick) {
+          if (tag === 'PRIO') {
             tag = 'SYNERGY';
             reasons.push(`Pairs w/ ${sHits.slice(0,2).join(', ')}`);
           }
         }
 
-        // 6. Deny Pick (steals high synergy partner from enemy)
+        // 7. Deny Pick (steals high synergy partner from enemy)
         const dHits = enemies.filter(e => synWeight(e, h) >= 14).map(e => e.name);
         if (dHits.length) {
-          score += 12 * meta.metaMult;
-          if (!cHits.length && !nc.count && !isGoalPick && !sHits.length) {
+          score += 10 * meta.metaMult;
+          if (tag === 'PRIO') {
             tag = 'DENY';
             reasons.push(`Denies ${dHits[0]} combo`);
           }
         }
 
-        // 7. Flex-Pick Ambiguity Bonus (Early Picks Turns 1–3!)
+        // 8. Flex-Pick Ambiguity Bonus (Early Picks Turns 1–3)
         if (allyCount <= 2 && isFlexHero) {
           const openFlex = h.viableRoles.filter(r => !Object.keys(assignRolesBestEffort(allies)).includes(r));
           if (openFlex.length >= 2) {
-            score += (isReactive ? 8 : 16);
+            score += (isReactive ? 6 : 14);
             chips.push({ cls:'f', txt: `Flex: ${openFlex.join('/')}` });
-            if (!cHits.length && !nc.count && !isGoalPick && !isReactive) {
+            if (tag === 'PRIO' && !isReactive) {
               tag = 'FLEX';
               reasons.push(`Flex pick (${openFlex.join('/')})`);
             }
           }
         }
 
-        // 8. Whole-Comp Structure Needs (Engage, Disengage, Frontline, Damage Split)
+        // 9. Whole-Comp Structure Needs (Engage, Disengage, Frontline, Damage Split)
         if (allies.length >= 1) {
           if (sh.tank === 0 && (h.tank || 0) >= 8 && allies.length >= 2) {
-            score += 16; chips.push({ cls:'s', txt: 'Needed frontline' });
+            score += 14; chips.push({ cls:'s', txt: 'Needed frontline' });
           }
           if (sh.primEng === 0 && h.engage?.primary && allies.length >= 2) {
-            score += 13;
+            score += 11;
           }
           if (esh.hardEng >= 2 && sh.diseng === 0 && h.engage?.disengage) {
-            score += 15;
+            score += 13;
           }
-          if (sh.mag === 0 && h.dmg === 'Mag' && allies.length >= 2) score += 12;
-          else if (sh.phys >= 3 && h.dmg === 'Mag') score += 9;
-          else if (sh.mag >= 2 && h.dmg === 'Phys') score += 9;
+          if (sh.mag === 0 && h.dmg === 'Mag' && allies.length >= 2) score += 10;
+          else if (sh.phys >= 3 && h.dmg === 'Mag') score += 8;
+          else if (sh.mag >= 2 && h.dmg === 'Phys') score += 8;
         }
 
-        // 9. Pinned Proven Comp gentle boost
+        // 10. Pinned Proven Comp gentle boost
         if (pinned && pinned.heroes.includes(h.name)) {
           score += 14;
           chips.push({ cls:'g', txt: `Pinned: ${pinned.name}` });
@@ -1488,10 +1551,9 @@
           }
         }
 
-        // If Akai / flex fills secondary lane, note it!
         if (isFlexSlot) chips.unshift({ cls:'f', txt: `Play as ${assignedRole}` });
-
         if (!reasons.length) reasons.push(h.tier ? `${h.tier} tier ${assignedRole}` : `${assignedRole} pick`);
+
         return {
           hero: h,
           role: assignedRole,
@@ -1504,14 +1566,17 @@
           chips,
           oddsDelta,
           cHitsCount: cHits.length,
-          nuanceCount: nc.count,
+          nuanceCount: hasNuance ? nc.count : 0,
           sHitsCount: sHits.length,
           isGoalPick,
+          hasM: meta.isMetaViable,
+          hasC: hasCounter,
+          hasN: hasNuance,
           meta
         };
       }).sort((a, b) => b.score - a.score);
 
-      // GUARANTEE surface order on reactive pick turns so PRIO NEVER buries real counters!
+      // Surface order on reactive pick turns: Meta-First, #1 overall score guaranteed, Trifecta spotlighted!
       if (!isBanStep && isReactive) {
         const result = [];
         const picked = new Set();
@@ -1520,18 +1585,20 @@
             result.push(item); picked.add(item.hero.name);
           }
         };
-        // 1. Best Compound / Multi-Nuance Counter (1v1 + Whole-Comp!)
-        pushUnique(scored.find(x => x.cHitsCount > 0 && x.nuanceCount >= 1 && !x.meta.isSevereOffMeta));
-        // 2. Best Nuance Counter overall (even if 0 PDF 1v1 hits!)
-        pushUnique(scored.find(x => x.nuanceCount >= 2 && !x.meta.isSevereOffMeta && !picked.has(x.hero.name)));
-        // 3. Best Direct 1v1 Counter
-        pushUnique(scored.find(x => x.cHitsCount > 0 && !x.meta.isSevereOffMeta && !picked.has(x.hero.name)));
-        // 4. Top Goal Comp target
-        pushUnique(scored.find(x => x.isGoalPick && !picked.has(x.hero.name)));
-        // 5. Second best Direct or Nuance Counter
-        pushUnique(scored.find(x => (x.cHitsCount > 0 || x.nuanceCount >= 1) && !x.meta.isSevereOffMeta && !picked.has(x.hero.name)));
-        // 6. Top Synergy pick
-        pushUnique(scored.find(x => x.sHitsCount > 0 && !x.meta.isSevereOffMeta && !picked.has(x.hero.name)));
+        // 1. Always show true #1 highest-scoring pick first (meta stays king!)
+        pushUnique(scored[0]);
+        // 2. Best Meta Trifecta (M + C + N all at once)
+        pushUnique(scored.find(x => x.meta.isMeta && x.hasC && x.hasN));
+        pushUnique(scored.find(x => x.meta.isMetaViable && x.hasC && x.hasN));
+        // 3. Best Viable Meta + Direct Counter
+        pushUnique(scored.find(x => x.meta.isMetaViable && x.hasC));
+        // 4. Best Viable Meta + Nuance
+        pushUnique(scored.find(x => x.meta.isMetaViable && x.hasN));
+        // 5. Top Goal Comp target (prefer Meta viable)
+        pushUnique(scored.find(x => x.isGoalPick && x.meta.isMetaViable) || scored.find(x => x.isGoalPick));
+        // 6. Top Synergy pick (prefer Meta viable)
+        pushUnique(scored.find(x => x.sHitsCount > 0 && x.meta.isMetaViable));
+        // Fill remaining slots up to 12 in strict descending score order
         for (const item of scored) {
           if (result.length >= 12) break;
           pushUnique(item);
@@ -1676,7 +1743,7 @@
         }
       } else {
         recViewBtn.style.display = 'none';
-        recTitle.textContent = step?.type === 'ban' ? `Priority Bans (${step.side.toUpperCase()})` : `Recommended Counters & Goal (${mySide.toUpperCase()})`;
+        recTitle.textContent = step?.type === 'ban' ? `Priority Meta Bans (${step.side.toUpperCase()})` : `Meta-First Picks (${mySide.toUpperCase()})`;
         recHint.textContent = 'Tap card to lock';
       }
 
@@ -1691,14 +1758,21 @@
       }
 
       const cardClickable = !overrideSide;
+      const mcnHtml = (r) => `<span class="mcn-row" title="Meta / Counter / Nuance"><span class="mcn ${r.hasM ? 'on-m' : ''}">M</span><span class="mcn ${r.hasC ? 'on-c' : ''}">C</span><span class="mcn ${r.hasN ? 'on-n' : ''}">N</span></span>`;
+      const tagClass = (t) => t.replace('+', '-');
+
       strip.innerHTML = recs.map(r => {
-        const cls = r.tag === 'NUANCE' ? 'top-nuance' : (r.tag === 'COUNTER' ? 'top-counter' : (r.tag === 'GOAL' ? 'top-goal' : ''));
+        const cls = r.tag === 'TRIPLE' ? 'top-triple' : (r.tag === 'META+N' ? 'top-metan' : (r.tag === 'NUANCE' ? 'top-nuance' : (r.tag === 'COUNTER' ? 'top-counter' : (r.tag === 'GOAL' ? 'top-goal' : ''))));
         const click = cardClickable ? `onclick="assignHero('${escAttr(r.hero.name)}')"` : '';
         const deltaHtml = r.oddsDelta ? `<span class="rec-delta ${r.oddsDelta < 0 ? 'neg' : ''}">${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%</span>` : `<span>${r.hero.wr != null ? (r.hero.wr * 100).toFixed(1) + '% WR' : (r.hero.tier || '—')}</span>`;
         return `<div class="rec-card ${cls}" ${click}>
           <div class="rec-row">
             <span class="rec-hero">${escHtml(r.hero.name)}</span>
-            <span class="badge ${r.tag}">${r.tag}</span>
+            <span class="badge ${tagClass(r.tag)}">${r.tag}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+            ${mcnHtml(r)}
+            <span style="font-size:9px;color:var(--muted);font-weight:700;">${r.hero.tier ? escHtml(r.hero.tier) : '—'}</span>
           </div>
           <div class="rec-why">${escHtml(r.reason)}</div>
           ${r.nuanceLine ? `<div class="rec-nuance-line">${escHtml(r.nuanceLine)}</div>` : ''}
@@ -1711,8 +1785,8 @@
         const chipsHtml = (r.chips || []).map(c => `<span class="mini-chip ${c.cls}">${escHtml(c.txt)}</span>`).join('');
         return `<div class="list-item" style="${cardClickable ? 'cursor:pointer;' : ''}" ${click}>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong>#${i + 1} ${escHtml(r.hero.name)} <span style="color:var(--muted);font-weight:500;">(${r.role}${r.isFlexSlot ? ' flex' : ''})</span></strong>
-            <span class="badge ${r.tag}">${r.tag} • ${r.score}</span>
+            <strong style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">#${i + 1} ${escHtml(r.hero.name)} <span style="color:var(--muted);font-weight:500;">(${r.role}${r.isFlexSlot ? ' flex' : ''})</span> ${mcnHtml(r)}</strong>
+            <span class="badge ${tagClass(r.tag)}">${r.tag} • ${r.score}</span>
           </div>
           <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Goal odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
           ${chipsHtml ? `<div class="chip-row">${chipsHtml}</div>` : ''}
