@@ -1,4 +1,4 @@
-# MLBB Live Draft Coach v19
+# MLBB Live Draft Coach v20
 
 Key upgrades from v18:
 - **Whole-Comp Nuance Counter Engine (`HERO_TACTICS` + `evaluateCompCounters`):** All 134 heroes are tagged with enemy archetype vulnerabilities (close-range, dive backline, dash-reliant, clump setup, sustain/heal, hard CC setters, tanks, projectiles, channels, hyper-carries, attack-speed DPS, shields, summons, immobile backlines) and comp-wide counter tools (zone/knockback, split clump, anti-dive peel, anti-dash, anti-heal, CC cleanse, tank shred, projectile block, channel interrupt, suppress, DPS reflect, anti-shield, anti-summon, backline access). Recommends heroes that counter **both** individual enemies **and** the whole enemy comp (e.g., **Akai** countering 1 hero while zoning/splitting an entire close-range dive/clump comp).
@@ -17,3 +17,10 @@ Key upgrades from v18:
   5. Flex-Pick Ambiguity (+ early Counter Exposure flags)
   6. Ban Value / Threat Exposure (bans protect open holes in your locked & goal comp)
 - **Bug Fix:** Fixed apostrophe escaping bug (`Chang'e`) in tap-to-pick handlers. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
+
+
+## Deploy (GitHub + Render)
+1. Unzip `mlbb-draft-coach-v20-deploy.zip`.
+2. Upload all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) to your `mlbb-draft-coach` GitHub repository and commit.
+3. On **Render**, deploy as a **Docker** Web Service (Region: **Singapore**, Instance Type: **Free**, Health Check Path: `/health`).
+4. Once **Live**, open the URL on your phone, tap **Sync** once to pull and cache live stats, and add to your home screen.
