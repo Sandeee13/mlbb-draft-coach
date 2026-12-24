@@ -1,6 +1,6 @@
-# MLBB Live Draft Coach v2 (Complete 134 Heroes + Pro Mode Scraper)
+# MLBB Live Draft Coach v4 (Live Stats Only: mlbb.gg + mobilelegends.com/rank)
 
-Clean, mobile-friendly in-game left-vs-right MLBB Draft Coach with a live backend scraper targeting:
+All hardcoded hero stats (`tier`, `wr`, `prio`, `banScore`) have been removed. The app pulls live hero statistics strictly from:
 - Official MLBB Rank Stats (`https://www.mobilelegends.com/rank`)
 - MLBB.GG Pro Mode Statistics across all 5 lanes:
   - Roam (`https://mlbb.gg/statistics?lane=Roam&mode=pro`)
@@ -9,15 +9,12 @@ Clean, mobile-friendly in-game left-vs-right MLBB Draft Coach with a live backen
   - Mid Lane (`https://mlbb.gg/statistics?lane=Mid+Lane&mode=pro`)
   - Gold Lane (`https://mlbb.gg/statistics?lane=Gold+Lane&mode=pro`)
 
-## Simple Deploy (GitHub + Render)
-1. Unzip this package.
-2. Upload all files (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) to a new GitHub repository.
-3. On **render.com**, create a new **Web Service** from that repo:
-   - **Region:** Singapore
-   - **Runtime:** Docker
-   - **Instance Type:** Free (or Starter for extra RAM during Playwright scrapes)
-   - **Health Check Path:** `/health`
-4. Open the live URL on your phone and tap **Add to Home Screen**.
+The MLBBDex fallback has also been removed. If a source is unreachable or returns no data for a hero, those stats display as `—` instead of falling back to hardcoded numbers.
+
+## Deploy (GitHub + Render)
+1. Unzip `mlbb-draft-coach-v4.zip`.
+2. Replace all files in your GitHub repo (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`).
+3. Commit and push—Render will automatically redeploy.
 
 ## Endpoints
 - `/` — MLBB Live Draft Coach web app
