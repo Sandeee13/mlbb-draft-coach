@@ -11,9 +11,20 @@ app.use(express.static('public'));
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const PRO_WEIGHT = 0.65;
 const RANK_WEIGHT = 0.35;
+const COUNTER_CONCURRENCY = 3;
+const MAX_COUNTERS_PER_HERO = 6;
+const MAX_SYNERGIES_PER_HERO = 6;
 
 const cache = { data: null, updatedAt: 0 };
+const counterCache = {
+  byHero: {},        // normName -> { name, heroId, url, counters: string[], details: object[], updatedAt }
+  progress: { done: 0, total: 0, running: false, lastUpdated: null, errors: [] },
+};
+const synergyCache = {
+  byHero: {},        // normName -> { name, heroId, url, synergies: string[], details: object[], updatedAt }
+};
 let syncInProgress = null;
+let counterSyncInProgress = null;
 
 const MLBBGG_PRO_LANES = [
   { lane: 'Roam', url: 'https://mlbb.gg/statistics?lane=Roam&mode=pro' },
@@ -38,10 +49,6 @@ function normName(str) {
     .replace(/[^a-z0-9]/g, '');
 }
 
-/**
- * Weighted blend: 65% mlbb.gg Pro + 35% mlbb.gg Mythic Rank.
- * If only one source has a value for a metric, returns that value directly.
- */
 function blendMetric(proVal, rankVal) {
   const hasPro = typeof proVal === 'number' && !Number.isNaN(proVal);
   const hasRank = typeof rankVal === 'number' && !Number.isNaN(rankVal);
@@ -55,8 +62,7 @@ function blendMetric(proVal, rankVal) {
 
 /**
  * Scrapes a single mlbb.gg lane statistics page (Pro or Mythic Rank).
- * Table headers on mlbb.gg:
- * RANK | LANE | HERO | TIER | WIN RATE | BAN RATE | PICK RATE | ROLES
+ * Also captures each hero's numeric ID / URL (/heroes/<id>) for live counter scraping.
  */
 async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
   const page = await browser.newPage({
@@ -74,8 +80,16 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
         const m = String(s).match(/([0-9]+(?:\.[0-9]+)?)%/);
         return m ? parseFloat(m[1]) / 100 : null;
       };
+      const extractHeroLink = (el) => {
+        if (!el) return { heroId: null, heroUrl: null };
+        const a = el.matches?.('a[href*="/heroes/"]') ? el : el.querySelector?.('a[href*="/heroes/"]');
+        if (!a) return { heroId: null, heroUrl: null };
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/\/heroes\/(\d+)/);
+        if (!m) return { heroId: null, heroUrl: null };
+        return { heroId: m[1], heroUrl: `https://mlbb.gg/heroes/${m[1]}` };
+      };
 
-      // Strategy A: Parse HTML <table> rows using dynamic header column mapping
       const tables = document.querySelectorAll('table');
       for (const table of tables) {
         const headers = Array.from(table.querySelectorAll('thead th, tr th')).map((th) =>
@@ -112,11 +126,15 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
           const winRate = parsePct(wrCell?.innerText);
           const banRate = parsePct(brCell?.innerText);
           const pickRate = parsePct(prCell?.innerText);
-
           if (winRate == null && banRate == null && pickRate == null) continue;
+
+          const linkInfo = extractHeroLink(heroCell);
+          const rowLinkInfo = linkInfo.heroId ? linkInfo : extractHeroLink(tr);
 
           out.push({
             name,
+            heroId: rowLinkInfo.heroId,
+            heroUrl: rowLinkInfo.heroUrl,
             lane: laneName,
             tier: tierMatch ? tierMatch[1] : null,
             winRate,
@@ -126,7 +144,6 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
         }
       }
 
-      // Strategy B: Fallback for div/role="row" layouts ([WIN RATE, BAN RATE, PICK RATE])
       if (out.length === 0) {
         const candidates = document.querySelectorAll('[role="row"], tr, a[href*="/heroes/"], .stat-row');
         for (const el of candidates) {
@@ -153,8 +170,12 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
           name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').replace(/\d+(?:\.\d+)?%.*$/, '').trim();
           if (!name || name.length < 2 || name.length > 28) continue;
 
+          const { heroId, heroUrl } = extractHeroLink(el);
+
           out.push({
             name,
+            heroId,
+            heroUrl,
             lane: laneName,
             tier: tierMatch ? tierMatch[1].toUpperCase() : null,
             winRate,
@@ -180,6 +201,9 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
       if (!dedup[k]) {
         dedup[k] = r;
         added++;
+      } else if (!dedup[k].heroId && r.heroId) {
+        dedup[k].heroId = r.heroId;
+        dedup[k].heroUrl = r.heroUrl;
       }
     }
     return added;
@@ -193,7 +217,6 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
     await page.waitForTimeout(2200);
     await parseCurrentDom();
 
-    // Scroll & click "Load more" / "Show more" / "Next" up to 6 times to capture full lane lists
     for (let i = 0; i < 6; i++) {
       await page.evaluate(() => {
         window.scrollTo(0, document.body.scrollHeight);
@@ -217,6 +240,342 @@ async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
   } finally {
     await page.close().catch(() => {});
   }
+}
+
+/**
+ * Scrapes a hero's counters from:
+ *   https://mlbb.gg/heroes/<id>?rank_filter=pro&tab=counters&source=pro
+ * Parses cards shaped like:
+ *   Dyrroth | Fighter | #1 Moderate counter | Freya: about 3.9 fewer wins per 100 games
+ */
+async function scrapeHeroCounters(browser, heroName, heroId) {
+  const url = `https://mlbb.gg/heroes/${heroId}?rank_filter=pro&tab=counters&source=pro`;
+  const page = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  });
+
+  try {
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' });
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForTimeout(1800);
+
+    // Ensure "Counters" tab is active and try selecting "Pro data" if present and available
+    await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button, a, [role="tab"]'));
+      const countersTab = buttons.find((el) => (el.innerText || '').trim().toLowerCase() === 'counters');
+      if (countersTab) countersTab.click();
+      const proBtn = buttons.find((el) => {
+        const t = (el.innerText || '').trim().toLowerCase();
+        return t === 'pro data' && !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+      });
+      if (proBtn) proBtn.click();
+    }).catch(() => {});
+
+    await page.waitForTimeout(800);
+
+    const parsed = await page.evaluate(({ selfName, maxCount }) => {
+      const results = [];
+      const seen = new Set();
+      const selfNorm = (selfName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      const allEls = Array.from(document.querySelectorAll('div, article, li, a'));
+      const cardCandidates = allEls.filter((el) => {
+        const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 360 || txt.length < 18) return false;
+        return /#\d+\s+(Strong|Moderate|Light|Soft|Hard|Slight)?\s*counter/i.test(txt);
+      });
+
+      const leafCards = cardCandidates.filter((el) =>
+        !cardCandidates.some((other) => other !== el && el.contains(other))
+      );
+
+      for (const card of leafCards) {
+        const rawLines = (card.innerText || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const fullText = rawLines.join(' ');
+
+        const rankMatch = fullText.match(/#(\d+)/);
+        const rank = rankMatch ? parseInt(rankMatch[1], 10) : null;
+        const labelMatch = fullText.match(/((?:Strong|Moderate|Light|Soft|Hard|Slight)?\s*counter)/i);
+        const strength = labelMatch ? labelMatch[1].trim() : null;
+        const impactMatch = fullText.match(/([0-9]+(?:\.[0-9]+)?\s+fewer wins[^.]*)/i);
+        const impact = impactMatch ? impactMatch[1].trim() : null;
+
+        let cname = '';
+        const link = card.querySelector('a[href*="/heroes/"]');
+        if (link) {
+          cname = (link.getAttribute('title') || link.innerText || '').split('\n')[0].trim();
+        }
+        if (!cname) {
+          const img = card.querySelector('img[alt]');
+          if (img) cname = (img.getAttribute('alt') || '').trim();
+        }
+        if (!cname && rawLines.length > 0) {
+          cname = rawLines[0];
+        }
+        cname = cname.replace(/^#\d+\s*/, '').replace(/\s+(Fighter|Mage|Tank|Assassin|Marksman|Support).*$/i, '').trim();
+        if (!cname || cname.length < 2 || cname.length > 28) continue;
+
+        const cNorm = cname.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!cNorm || cNorm === selfNorm || seen.has(cNorm)) continue;
+        seen.add(cNorm);
+
+        results.push({ name: cname, rank, strength, impact });
+        if (results.length >= maxCount) break;
+      }
+
+      results.sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+      return results;
+    }, { selfName: heroName, maxCount: MAX_COUNTERS_PER_HERO });
+
+    return {
+      name: heroName,
+      heroId,
+      url,
+      counters: parsed.map((p) => p.name),
+      details: parsed,
+      updatedAt: new Date().toISOString(),
+    };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+
+/**
+ * Scrapes a hero's synergies from:
+ *   https://mlbb.gg/heroes/<id>?rank_filter=pro&tab=synergy&source=pro
+ */
+async function scrapeHeroSynergies(browser, heroName, heroId) {
+  const url = `https://mlbb.gg/heroes/${heroId}?rank_filter=pro&tab=synergy&source=pro`;
+  const page = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  });
+
+  try {
+    await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' });
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForTimeout(1800);
+
+    // Ensure "Synergy" tab is active and try selecting "Pro data" if present and available
+    await page.evaluate(() => {
+      const buttons = Array.from(document.querySelectorAll('button, a, [role="tab"]'));
+      const synTab = buttons.find((el) => {
+        const t = (el.innerText || '').trim().toLowerCase();
+        return t === 'synergy' || t === 'synergies';
+      });
+      if (synTab) synTab.click();
+      const proBtn = buttons.find((el) => {
+        const t = (el.innerText || '').trim().toLowerCase();
+        return t === 'pro data' && !el.disabled && el.getAttribute('aria-disabled') !== 'true';
+      });
+      if (proBtn) proBtn.click();
+    }).catch(() => {});
+
+    await page.waitForTimeout(800);
+
+    const parsed = await page.evaluate(({ selfName, maxCount }) => {
+      const results = [];
+      const seen = new Set();
+      const selfNorm = (selfName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      const allEls = Array.from(document.querySelectorAll('div, article, li, a'));
+      const cardCandidates = allEls.filter((el) => {
+        const txt = (el.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!txt || txt.length > 360 || txt.length < 18) return false;
+        return /#\d+\s+(?:Strong|Moderate|Light|Soft|Hard|Slight|Great|Good)?\s*(?:synergy|pair|duo)/i.test(txt)
+          || /more wins per 100 games/i.test(txt)
+          || /synergy/i.test(txt) && /#\d+/.test(txt);
+      });
+
+      const leafCards = cardCandidates.filter((el) =>
+        !cardCandidates.some((other) => other !== el && el.contains(other))
+      );
+
+      for (const card of leafCards) {
+        const rawLines = (card.innerText || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+        const fullText = rawLines.join(' ');
+
+        const rankMatch = fullText.match(/#(\d+)/);
+        const rank = rankMatch ? parseInt(rankMatch[1], 10) : null;
+        const labelMatch = fullText.match(/((?:Strong|Moderate|Light|Soft|Hard|Slight|Great|Good)?\s*(?:synergy|pair|duo))/i);
+        const strength = labelMatch ? labelMatch[1].trim() : null;
+        const impactMatch = fullText.match(/([0-9]+(?:\.[0-9]+)?\s+more wins[^.]*)/i);
+        const impact = impactMatch ? impactMatch[1].trim() : null;
+
+        let sname = '';
+        const link = card.querySelector('a[href*="/heroes/"]');
+        if (link) {
+          sname = (link.getAttribute('title') || link.innerText || '').split('\n')[0].trim();
+        }
+        if (!sname) {
+          const img = card.querySelector('img[alt]');
+          if (img) sname = (img.getAttribute('alt') || '').trim();
+        }
+        if (!sname && rawLines.length > 0) {
+          sname = rawLines[0];
+        }
+        sname = sname.replace(/^#\d+\s*/, '').replace(/\s+(Fighter|Mage|Tank|Assassin|Marksman|Support).*$/i, '').trim();
+        if (!sname || sname.length < 2 || sname.length > 28) continue;
+
+        const sNorm = sname.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (!sNorm || sNorm === selfNorm || seen.has(sNorm)) continue;
+        seen.add(sNorm);
+
+        results.push({ name: sname, rank, strength, impact });
+        if (results.length >= maxCount) break;
+      }
+
+      results.sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+      return results;
+    }, { selfName: heroName, maxCount: MAX_SYNERGIES_PER_HERO });
+
+    return {
+      name: heroName,
+      heroId,
+      url,
+      synergies: parsed.map((p) => p.name),
+      details: parsed,
+      updatedAt: new Date().toISOString(),
+    };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+/**
+ * Fallback discovery: if lane tables didn't include /heroes/<id> links,
+ * scrape https://mlbb.gg/heroes once to map hero names -> numeric hero IDs.
+ */
+async function discoverHeroIds(browser, existingMap) {
+  const page = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  });
+  try {
+    await page.goto('https://mlbb.gg/heroes', { waitUntil: 'domcontentloaded', timeout: 25000 });
+    await page.waitForTimeout(2000);
+    const links = await page.evaluate(() => {
+      const out = [];
+      for (const a of document.querySelectorAll('a[href*="/heroes/"]')) {
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/\/heroes\/(\d+)/);
+        if (!m) continue;
+        let name = (a.getAttribute('title') || a.innerText || '').split('\n')[0].trim();
+        if (!name) {
+          const img = a.querySelector('img[alt]');
+          if (img) name = img.getAttribute('alt').trim();
+        }
+        name = name.replace(/\s+(Fighter|Mage|Tank|Assassin|Marksman|Support).*$/i, '').trim();
+        if (name && name.length >= 2 && name.length <= 28) {
+          out.push({ name, heroId: m[1] });
+        }
+      }
+      return out;
+    });
+    for (const { name, heroId } of links) {
+      const k = normName(name);
+      if (k && !existingMap[k]) {
+        existingMap[k] = { name, heroId };
+      }
+    }
+  } catch {
+    // non-fatal
+  } finally {
+    await page.close().catch(() => {});
+  }
+  return existingMap;
+}
+
+/**
+ * Background worker to scrape counters for all heroes from mlbb.gg.
+ */
+function startCounterSync(heroIdEntries) {
+  if (counterSyncInProgress) return counterSyncInProgress;
+
+  counterSyncInProgress = (async () => {
+    const queue = heroIdEntries.filter((h) => h && h.heroId);
+    counterCache.progress = {
+      done: 0,
+      total: queue.length,
+      running: true,
+      lastUpdated: new Date().toISOString(),
+      errors: [],
+    };
+
+    let browser;
+    try {
+      browser = await chromium.launch({
+        headless: true,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      });
+
+      if (queue.length < 50) {
+        const map = {};
+        for (const h of queue) map[normName(h.name)] = h;
+        await discoverHeroIds(browser, map);
+        queue.length = 0;
+        queue.push(...Object.values(map));
+        counterCache.progress.total = queue.length;
+      }
+
+      let idx = 0;
+      const worker = async () => {
+        while (idx < queue.length) {
+          const current = queue[idx++];
+          const key = normName(current.name);
+          try {
+            const res = await scrapeHeroCounters(browser, current.name, current.heroId);
+            if (res.counters.length > 0) {
+              counterCache.byHero[key] = res;
+              if (cache.data && Array.isArray(cache.data.heroes)) {
+                const target = cache.data.heroes.find((h) => normName(h.name) === key);
+                if (target) {
+                  target.counters = res.counters;
+                  target.counterDetails = res.details;
+                }
+              }
+            }
+            const synRes = await scrapeHeroSynergies(browser, current.name, current.heroId);
+            if (synRes.synergies.length > 0) {
+              synergyCache.byHero[key] = synRes;
+              if (cache.data && Array.isArray(cache.data.heroes)) {
+                const target = cache.data.heroes.find((h) => normName(h.name) === key);
+                if (target) {
+                  target.synergies = synRes.synergies;
+                  target.synergyDetails = synRes.details;
+                }
+              }
+            }
+          } catch (err) {
+            counterCache.progress.errors.push(`${current.name} (#${current.heroId}): ${err.message}`);
+          } finally {
+            counterCache.progress.done++;
+            counterCache.progress.lastUpdated = new Date().toISOString();
+          }
+        }
+      };
+
+      const workers = Array.from({ length: Math.min(COUNTER_CONCURRENCY, queue.length || 1) }, () => worker());
+      await Promise.all(workers);
+    } catch (err) {
+      counterCache.progress.errors.push(`Counter browser error: ${err.message}`);
+    } finally {
+      if (browser) await browser.close().catch(() => {});
+      counterCache.progress.running = false;
+      counterCache.progress.lastUpdated = new Date().toISOString();
+      counterSyncInProgress = null;
+    }
+  })();
+
+  return counterSyncInProgress;
 }
 
 async function buildMergedMeta() {
@@ -245,19 +604,24 @@ async function buildMergedMeta() {
   }
 
   const merged = {};
+  const heroIds = {};
 
   const ensureHero = (name) => {
     const k = normName(name);
     if (!merged[k]) {
       merged[k] = {
         name,
+        heroId: null,
         pro: null,
         rank: null,
         winRate: null,
         banRate: null,
         pickRate: null,
         tier: null,
-        counters: [],
+        counters: counterCache.byHero[k]?.counters || [],
+        counterDetails: counterCache.byHero[k]?.details || [],
+        synergies: synergyCache.byHero[k]?.synergies || [],
+        synergyDetails: synergyCache.byHero[k]?.details || [],
         lanes: { pro: {}, rank: {} },
         sources: [],
       };
@@ -270,6 +634,10 @@ async function buildMergedMeta() {
     proTotal += list.length;
     for (const item of list) {
       const hero = ensureHero(item.name);
+      if (item.heroId && !hero.heroId) {
+        hero.heroId = item.heroId;
+        heroIds[normName(item.name)] = { name: item.name, heroId: item.heroId };
+      }
       if (!hero.sources.includes('mlbb.gg/pro')) hero.sources.push('mlbb.gg/pro');
       hero.lanes.pro[lane] = {
         tier: item.tier,
@@ -296,6 +664,10 @@ async function buildMergedMeta() {
     rankTotal += list.length;
     for (const item of list) {
       const hero = ensureHero(item.name);
+      if (item.heroId && !hero.heroId) {
+        hero.heroId = item.heroId;
+        heroIds[normName(item.name)] = { name: item.name, heroId: item.heroId };
+      }
       if (!hero.sources.includes('mlbb.gg/rank-mythic')) hero.sources.push('mlbb.gg/rank-mythic');
       hero.lanes.rank[lane] = {
         tier: item.tier,
@@ -312,7 +684,6 @@ async function buildMergedMeta() {
           banRate: item.banRate,
           pickRate: item.pickRate,
         };
-        // Only use Mythic Rank tier if Pro didn't already assign a tier
         if (!hero.tier && item.tier) hero.tier = item.tier;
       }
     }
@@ -321,12 +692,15 @@ async function buildMergedMeta() {
   if (proTotal === 0) errors.push('mlbb.gg Pro returned 0 heroes');
   if (rankTotal === 0) errors.push('mlbb.gg Mythic Rank returned 0 heroes');
 
-  // Apply the 65% Pro / 35% Mythic Rank blend to every hero
   for (const hero of Object.values(merged)) {
     hero.winRate = blendMetric(hero.pro?.winRate, hero.rank?.winRate);
     hero.pickRate = blendMetric(hero.pro?.pickRate, hero.rank?.pickRate);
     hero.banRate = blendMetric(hero.pro?.banRate, hero.rank?.banRate);
     hero.blendWeights = { pro: PRO_WEIGHT, rank: RANK_WEIGHT };
+  }
+
+  if (Object.keys(heroIds).length > 0 && !counterSyncInProgress) {
+    startCounterSync(Object.values(heroIds));
   }
 
   return {
@@ -336,9 +710,13 @@ async function buildMergedMeta() {
       uniqueHeroes: Object.keys(merged).length,
       proTotal,
       rankTotal,
+      heroIdsFound: Object.keys(heroIds).length,
+      countersCached: Object.keys(counterCache.byHero).length,
+      synergiesCached: Object.keys(synergyCache.byHero).length,
       proByLane: Object.fromEntries(Object.entries(proResults).map(([l, a]) => [l, a.length])),
       rankByLane: Object.fromEntries(Object.entries(rankResults).map(([l, a]) => [l, a.length])),
     },
+    countersProgress: counterCache.progress,
     debug,
     errors,
     heroes: Object.values(merged),
@@ -348,7 +726,13 @@ async function buildMergedMeta() {
 app.get('/api/meta', async (req, res) => {
   const forceRefresh = req.query.refresh === 'true';
   const isFresh = cache.data && Date.now() - cache.updatedAt < CACHE_TTL_MS;
-  if (!forceRefresh && isFresh) return res.json({ cached: true, ...cache.data });
+  if (!forceRefresh && isFresh) {
+    return res.json({
+      cached: true,
+      ...cache.data,
+      countersProgress: counterCache.progress,
+    });
+  }
 
   if (!syncInProgress) {
     syncInProgress = buildMergedMeta()
@@ -368,8 +752,32 @@ app.get('/api/meta', async (req, res) => {
   res.json({ cached: false, ...data });
 });
 
+app.get('/api/counters', (req, res) => {
+  if (req.query.refresh === 'true' && cache.data && !counterSyncInProgress) {
+    const entries = cache.data.heroes
+      .filter((h) => h.heroId)
+      .map((h) => ({ name: h.name, heroId: h.heroId }));
+    startCounterSync(entries);
+  }
+  res.json({
+    progress: counterCache.progress,
+    count: Object.keys(counterCache.byHero).length,
+    synergyCount: Object.keys(synergyCache.byHero).length,
+    counters: counterCache.byHero,
+    synergies: synergyCache.byHero,
+  });
+});
+
+app.get('/api/synergies', (req, res) => {
+  res.json({
+    progress: counterCache.progress,
+    count: Object.keys(synergyCache.byHero).length,
+    synergies: synergyCache.byHero,
+  });
+});
+
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v9 (mlbb.gg only: Pro 65% / Mythic Rank 35%) running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v13 (hardcoded Pro counters PDF + live mlbb.gg stats & synergies) running on port ${PORT}`);
 });
