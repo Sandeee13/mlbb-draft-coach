@@ -254,7 +254,7 @@
       <span id="statusDot" class="brand-dot"></span>
       <div>
         MLBB Draft Coach
-        <small id="statusText">Waiting for mlbb.gg &amp; mobilelegends.com/rank</small>
+        <small id="statusText">Waiting for mlbb.gg (Pro 65% / Mythic 35%)</small>
       </div>
     </div>
     <div class="top-controls">
@@ -752,7 +752,7 @@
       const dot = document.getElementById('statusDot');
       const txt = document.getElementById('statusText');
       try {
-        txt.textContent = 'Syncing mlbb.gg & mobilelegends.com/rank...';
+        txt.textContent = 'Syncing mlbb.gg (Pro 65% / Mythic 35%)...';
         const res = await fetch('/api/meta' + (force ? '?refresh=true' : ''));
         if (!res.ok) throw new Error('Offline');
         const data = await res.json();
@@ -769,24 +769,33 @@
           h.sources = [];
         });
 
+        const normName = (s) => (s || '')
+          .toLowerCase()
+          .replace(/&/g, 'and')
+          .replace(/[^a-z0-9]/g, '');
+
         let updated = 0;
+        const unmatched = [];
         list.forEach(live => {
-          const nm = (live.name || '').toLowerCase();
-          const hero = HEROES.find(h => h.name.toLowerCase() === nm);
-          if (!hero) return;
-          const blend = (g, o) => (g != null && o != null) ? (g * 0.65 + o * 0.35) : (g ?? o ?? null);
-          const wr = blend(live.mlbbgg?.winRate, live.official?.winRate) ?? live.winRate;
-          const pr = blend(live.mlbbgg?.pickRate, live.official?.pickRate) ?? live.pickRate;
-          const br = blend(live.mlbbgg?.banRate, live.official?.banRate) ?? live.banRate;
+          const key = normName(live.name);
+          const hero = HEROES.find(h => normName(h.name) === key);
+          if (!hero) {
+            if (live.name) unmatched.push(live.name);
+            return;
+          }
+          const blend = (p, r) => (p != null && r != null) ? (p * 0.65 + r * 0.35) : (p ?? r ?? null);
+          const wr = blend(live.pro?.winRate, live.rank?.winRate) ?? live.winRate;
+          const pr = blend(live.pro?.pickRate, live.rank?.pickRate) ?? live.pickRate;
+          const br = blend(live.pro?.banRate, live.rank?.banRate) ?? live.banRate;
           if (wr != null) hero.wr = wr;
           if (pr != null) hero.pr = pr;
           if (br != null) {
             hero.br = br;
             hero.banScore = Math.round(br * 100);
           }
-          if (live.pickRate != null || live.banRate != null) {
-            const prScore = (live.pickRate ?? 0) * 100;
-            const brScore = (live.banRate ?? 0) * 100;
+          if (pr != null || br != null) {
+            const prScore = (pr ?? 0) * 100;
+            const brScore = (br ?? 0) * 100;
             hero.prio = Math.min(100, Math.round(prScore + brScore * 0.6));
           }
           if (live.tier) hero.tier = live.tier;
@@ -797,9 +806,10 @@
 
         if (updated > 0) {
           dot.classList.add('live');
-          const off = data.sources?.officialCount ?? 0;
-          const gg = data.sources?.mlbbggProTotal ?? 0;
-          txt.textContent = `Live 65/35: ${updated} heroes (mlbb.gg ${gg} • MLBB ${off})`;
+          const pro = data.sources?.proTotal ?? 0;
+          const rk = data.sources?.rankTotal ?? 0;
+          txt.textContent = `Live 65/35: ${updated}/${HEROES.length} heroes (Pro ${pro} • Mythic ${rk})`;
+          if (unmatched.length) console.info('Unmatched mlbb.gg heroes:', unmatched);
         } else {
           dot.classList.remove('live');
           const errHint = Array.isArray(data.errors) && data.errors.length ? data.errors[0] : '0 heroes returned';

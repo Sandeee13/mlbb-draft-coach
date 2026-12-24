@@ -9,8 +9,8 @@ app.use(cors());
 app.use(express.static('public'));
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const MLBBGG_WEIGHT = 0.65;
-const OFFICIAL_WEIGHT = 0.35;
+const PRO_WEIGHT = 0.65;
+const RANK_WEIGHT = 0.35;
 
 const cache = { data: null, updatedAt: 0 };
 let syncInProgress = null;
@@ -23,246 +23,48 @@ const MLBBGG_PRO_LANES = [
   { lane: 'Gold', url: 'https://mlbb.gg/statistics?lane=Gold+Lane&mode=pro' },
 ];
 
-function parsePercent(str) {
-  if (str == null) return null;
-  if (typeof str === 'number') return str > 1 ? str / 100 : str;
-  const m = String(str).match(/([0-9]+(?:\.[0-9]+)?)/);
-  if (!m) return null;
-  const n = parseFloat(m[1]);
-  return n > 1 ? n / 100 : n;
+const MLBBGG_RANK_LANES = [
+  { lane: 'Roam', url: 'https://mlbb.gg/statistics?lane=Roam&mode=rank&rank_filter=Mythic' },
+  { lane: 'EXP', url: 'https://mlbb.gg/statistics?lane=Exp+Lane&mode=rank&rank_filter=Mythic' },
+  { lane: 'Jungle', url: 'https://mlbb.gg/statistics?lane=Jungle&mode=rank&rank_filter=Mythic' },
+  { lane: 'Mid', url: 'https://mlbb.gg/statistics?lane=Mid+Lane&mode=rank&rank_filter=Mythic' },
+  { lane: 'Gold', url: 'https://mlbb.gg/statistics?lane=Gold+Lane&mode=rank&rank_filter=Mythic' },
+];
+
+function normName(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]/g, '');
 }
 
 /**
- * Weighted blend: 65% mlbb.gg + 35% official mobilelegends.com/rank.
+ * Weighted blend: 65% mlbb.gg Pro + 35% mlbb.gg Mythic Rank.
  * If only one source has a value for a metric, returns that value directly.
  */
-function blendMetric(ggVal, officialVal) {
-  const hasGG = typeof ggVal === 'number' && !Number.isNaN(ggVal);
-  const hasOff = typeof officialVal === 'number' && !Number.isNaN(officialVal);
-  if (hasGG && hasOff) {
-    return Number((ggVal * MLBBGG_WEIGHT + officialVal * OFFICIAL_WEIGHT).toFixed(4));
+function blendMetric(proVal, rankVal) {
+  const hasPro = typeof proVal === 'number' && !Number.isNaN(proVal);
+  const hasRank = typeof rankVal === 'number' && !Number.isNaN(rankVal);
+  if (hasPro && hasRank) {
+    return Number((proVal * PRO_WEIGHT + rankVal * RANK_WEIGHT).toFixed(4));
   }
-  if (hasGG) return Number(ggVal.toFixed(4));
-  if (hasOff) return Number(officialVal.toFixed(4));
+  if (hasPro) return Number(proVal.toFixed(4));
+  if (hasRank) return Number(rankVal.toFixed(4));
   return null;
 }
 
-function extractOfficialRecords(payload) {
-  if (!payload || typeof payload !== 'object') return [];
-  if (Array.isArray(payload?.data?.records)) return payload.data.records;
-  if (Array.isArray(payload?.data?.list)) return payload.data.list;
-  if (Array.isArray(payload?.records)) return payload.records;
-  return [];
-}
-
-function addOfficialRecords(records, heroesMap) {
-  let added = 0;
-  for (const item of records) {
-    const d = item.data || item;
-    const name = d.main_hero?.data?.name || d.hero_name || d.name;
-    if (!name) continue;
-    const key = name.toLowerCase();
-    if (!heroesMap[key]) added++;
-    heroesMap[key] = {
-      name,
-      winRate: parsePercent(d.main_hero_win_rate),
-      pickRate: parsePercent(d.main_hero_appearance_rate),
-      banRate: parsePercent(d.main_hero_ban_rate),
-      counters: (d.sub_hero || []).map((c) => c.hero?.data?.name).filter(Boolean),
-      source: 'mobilelegends.com/rank',
-    };
-  }
-  return added;
-}
-
 /**
- * 1. Official MLBB Rank Stats (https://www.mobilelegends.com/rank)
- * Primary: Intercepts JSON API responses + safe pagination.
- * Fallback: Scrapes rendered DOM table (RANKING | HERO | PICK RATE | WIN RATE | BAN RATE).
- */
-async function scrapeOfficialMLBB(browser, errors, debug) {
-  const page = await browser.newPage({
-    userAgent:
-      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-  });
-  const captured = [];
-  let rankRequest = null;
-
-  try {
-    page.on('response', async (res) => {
-      try {
-        const ct = res.headers()['content-type'] || '';
-        if (!ct.includes('application/json')) return;
-        const json = await res.json();
-        const text = JSON.stringify(json);
-        if (text.includes('main_hero_win_rate') || text.includes('main_hero_ban_rate')) {
-          captured.push(json);
-          if (!rankRequest) {
-            const req = res.request();
-            rankRequest = {
-              url: req.url(),
-              method: req.method(),
-              headers: req.headers(),
-              postData: req.method() === 'POST' ? req.postData() : null,
-            };
-          }
-        }
-      } catch {
-        // ignore aborted or non-JSON responses
-      }
-    });
-
-    const resp = await page.goto('https://www.mobilelegends.com/rank', {
-      waitUntil: 'domcontentloaded',
-      timeout: 25000,
-    });
-    debug.officialStatus = resp ? resp.status() : null;
-
-    // Wait up to 10s for the rank API JSON
-    for (let i = 0; i < 20 && captured.length === 0; i++) {
-      await page.waitForTimeout(500);
-    }
-    await page.waitForTimeout(1000);
-
-    const heroes = {};
-    for (const payload of captured) {
-      addOfficialRecords(extractOfficialRecords(payload), heroes);
-    }
-
-    debug.officialCapturedResponses = captured.length;
-    debug.officialInitialCount = Object.keys(heroes).length;
-    debug.officialApiUrl = rankRequest?.url || null;
-
-    // Replay POST API for full hero list if <= 25 returned initially
-    if (rankRequest && rankRequest.method === 'POST' && rankRequest.postData && Object.keys(heroes).length <= 25) {
-      const fetchHeaders = {};
-      for (const [k, v] of Object.entries(rankRequest.headers || {})) {
-        const lk = k.toLowerCase();
-        if (['content-type', 'accept', 'x-actid', 'x-appid', 'x-lang', 'x-token', 'authorization'].includes(lk)) {
-          fetchHeaders[k] = v;
-        }
-      }
-
-      try {
-        const baseBody = JSON.parse(rankRequest.postData);
-        const safePost = async (body) => {
-          return await page.evaluate(
-            async ({ url, headers, body }) => {
-              const ctrl = new AbortController();
-              const timer = setTimeout(() => ctrl.abort(), 5000);
-              try {
-                const r = await fetch(url, {
-                  method: 'POST',
-                  headers,
-                  body: JSON.stringify(body),
-                  signal: ctrl.signal,
-                });
-                return await r.json();
-              } finally {
-                clearTimeout(timer);
-              }
-            },
-            { url: rankRequest.url, headers: fetchHeaders, body }
-          );
-        };
-
-        const bigBody = { ...baseBody };
-        if ('pageSize' in baseBody) bigBody.pageSize = 200;
-        if ('page_size' in baseBody) bigBody.page_size = 200;
-        if ('size' in baseBody) bigBody.size = 200;
-        if (!('pageSize' in bigBody) && !('page_size' in bigBody) && !('size' in bigBody)) {
-          bigBody.pageSize = 200;
-        }
-        if ('pageIndex' in baseBody) bigBody.pageIndex = 1;
-        if ('page_index' in baseBody) bigBody.page_index = 1;
-        if ('page' in baseBody) bigBody.page = 1;
-
-        try {
-          const bigResp = await safePost(bigBody);
-          addOfficialRecords(extractOfficialRecords(bigResp), heroes);
-        } catch (e) {
-          errors.push(`Official big-page failed: ${e.message}`);
-        }
-
-        if (Object.keys(heroes).length <= 25) {
-          const pageKey =
-            'pageIndex' in baseBody ? 'pageIndex' :
-            'page_index' in baseBody ? 'page_index' :
-            'page' in baseBody ? 'page' : 'pageIndex';
-
-          for (let p = 2; p <= 8; p++) {
-            try {
-              const pResp = await safePost({ ...baseBody, [pageKey]: p });
-              const recs = extractOfficialRecords(pResp);
-              if (!recs.length) break;
-              const added = addOfficialRecords(recs, heroes);
-              if (added === 0) break;
-            } catch (e) {
-              errors.push(`Official page ${p} failed: ${e.message}`);
-              break;
-            }
-          }
-        }
-      } catch (err) {
-        errors.push(`Official pagination parse failed: ${err.message}`);
-      }
-    }
-
-    // DOM Table Fallback: Column order on mobilelegends.com/rank is
-    // RANKING | HERO | PICK RATE | WIN RATE | BAN RATE | COUNTER HERO
-    if (Object.keys(heroes).length === 0) {
-      const domRows = await page.evaluate(() => {
-        const out = [];
-        const rows = document.querySelectorAll('table tbody tr, [class*="rank"] [class*="row"], [class*="table"] [class*="item"], tr');
-        for (const el of rows) {
-          const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
-          if (!text || text.length > 260) continue;
-          const pcts = [...text.matchAll(/([0-9]+(?:\.[0-9]+)?)%/g)].map((m) => parseFloat(m[1]) / 100);
-          if (pcts.length < 3) continue;
-
-          // Extract hero name: strip leading rank number, take text before first percentage
-          let beforePct = text.split(/[0-9]+(?:\.[0-9]+)?%/)[0].trim();
-          beforePct = beforePct.replace(/^\d+\s+/, '').trim();
-          const name = beforePct.split(/\s{2,}/)[0].trim();
-          if (!name || name.length < 2 || name.length > 24) continue;
-
-          out.push({
-            name,
-            pickRate: pcts[0],
-            winRate: pcts[1],
-            banRate: pcts[2],
-            source: 'mobilelegends.com/rank',
-          });
-        }
-        return out;
-      });
-      debug.officialDomFallbackCount = domRows.length;
-      for (const r of domRows) {
-        const k = r.name.toLowerCase();
-        if (!heroes[k]) heroes[k] = { ...r, counters: [] };
-      }
-    }
-
-    return Object.values(heroes);
-  } catch (err) {
-    errors.push(`Official MLBB scrape failed: ${err.message}`);
-    return [];
-  } finally {
-    await page.close().catch(() => {});
-  }
-}
-
-/**
- * 2. MLBB.GG Pro Mode Statistics (all 5 lanes)
- * Exact table structure from live page:
+ * Scrapes a single mlbb.gg lane statistics page (Pro or Mythic Rank).
+ * Table headers on mlbb.gg:
  * RANK | LANE | HERO | TIER | WIN RATE | BAN RATE | PICK RATE | ROLES
  */
-async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
+async function scrapeMLBBGGLane(browser, modeLabel, lane, url, errors, debug) {
   const page = await browser.newPage({
     userAgent:
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
   });
   const dedup = {};
+  const debugKey = `${modeLabel}:${lane}`;
 
   const parseCurrentDom = async () => {
     const result = await page.evaluate((laneName) => {
@@ -273,7 +75,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
         return m ? parseFloat(m[1]) / 100 : null;
       };
 
-      // Strategy A: Parse proper HTML <table> rows using header column mapping
+      // Strategy A: Parse HTML <table> rows using dynamic header column mapping
       const tables = document.querySelectorAll('table');
       for (const table of tables) {
         const headers = Array.from(table.querySelectorAll('thead th, tr th')).map((th) =>
@@ -302,7 +104,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
             if (img) name = img.getAttribute('alt').trim();
           }
           name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').trim();
-          if (!name || name.length < 2 || name.length > 24) continue;
+          if (!name || name.length < 2 || name.length > 28) continue;
 
           const tierText = (tierCell?.innerText || '').trim().toUpperCase();
           const tierMatch = tierText.match(/^(SS|S\+|S|A|B|C|D)$/);
@@ -324,8 +126,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
         }
       }
 
-      // Strategy B: Fallback for div/role="row" layouts
-      // Corrected order: [WIN RATE, BAN RATE, PICK RATE]
+      // Strategy B: Fallback for div/role="row" layouts ([WIN RATE, BAN RATE, PICK RATE])
       if (out.length === 0) {
         const candidates = document.querySelectorAll('[role="row"], tr, a[href*="/heroes/"], .stat-row');
         for (const el of candidates) {
@@ -350,7 +151,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
             if (img) name = img.getAttribute('alt').trim();
           }
           name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').replace(/\d+(?:\.\d+)?%.*$/, '').trim();
-          if (!name || name.length < 2 || name.length > 24) continue;
+          if (!name || name.length < 2 || name.length > 28) continue;
 
           out.push({
             name,
@@ -370,11 +171,12 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
       };
     }, lane);
 
-    debug.mlbbggMeta[lane] = { tableCount: result.tableCount, pageTitle: result.pageTitle };
+    debug.meta[debugKey] = { tableCount: result.tableCount, pageTitle: result.pageTitle };
 
     let added = 0;
     for (const r of result.rows) {
-      const k = r.name.toLowerCase();
+      const k = normName(r.name);
+      if (!k) continue;
       if (!dedup[k]) {
         dedup[k] = r;
         added++;
@@ -385,20 +187,21 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
 
   try {
     await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' });
-    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
-    debug.mlbbggStatuses[lane] = resp ? resp.status() : null;
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+    debug.statuses[debugKey] = resp ? resp.status() : null;
 
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(2200);
     await parseCurrentDom();
 
-    for (let i = 0; i < 2; i++) {
+    // Scroll & click "Load more" / "Show more" / "Next" up to 6 times to capture full lane lists
+    for (let i = 0; i < 6; i++) {
       await page.evaluate(() => {
         window.scrollTo(0, document.body.scrollHeight);
         const btns = Array.from(document.querySelectorAll('button, a'));
         const nextBtn = btns.find((b) => {
           const t = (b.innerText || '').trim().toLowerCase();
           if (b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
-          return t === 'load more' || t === 'show more' || t === 'next';
+          return t === 'load more' || t === 'show more' || t === 'next' || t === 'see more';
         });
         if (nextBtn) nextBtn.click();
       }).catch(() => {});
@@ -409,7 +212,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
 
     return Object.values(dedup);
   } catch (err) {
-    errors.push(`mlbb.gg ${lane} failed: ${err.message}`);
+    errors.push(`mlbb.gg ${debugKey} failed: ${err.message}`);
     return Object.values(dedup);
   } finally {
     await page.close().catch(() => {});
@@ -417,11 +220,11 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
 }
 
 async function buildMergedMeta() {
-  let official = [];
-  const ggResults = {};
+  const proResults = {};
+  const rankResults = {};
   let browser;
   const errors = [];
-  const debug = { mlbbggStatuses: {}, mlbbggMeta: {} };
+  const debug = { statuses: {}, meta: {} };
 
   try {
     browser = await chromium.launch({
@@ -429,17 +232,11 @@ async function buildMergedMeta() {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
 
-    official = await scrapeOfficialMLBB(browser, errors, debug);
-    if (!official.length) {
-      errors.push('mobilelegends.com/rank returned 0 heroes');
-    }
-
     for (const { lane, url } of MLBBGG_PRO_LANES) {
-      ggResults[lane] = await scrapeMLBBGGProLane(browser, lane, url, errors, debug);
+      proResults[lane] = await scrapeMLBBGGLane(browser, 'pro', lane, url, errors, debug);
     }
-    const ggTotalCheck = Object.values(ggResults).reduce((s, a) => s + a.length, 0);
-    if (!ggTotalCheck) {
-      errors.push('mlbb.gg returned 0 heroes');
+    for (const { lane, url } of MLBBGG_RANK_LANES) {
+      rankResults[lane] = await scrapeMLBBGGLane(browser, 'rank', lane, url, errors, debug);
     }
   } catch (err) {
     errors.push(`Browser error: ${err.message}`);
@@ -449,86 +246,98 @@ async function buildMergedMeta() {
 
   const merged = {};
 
-  for (const h of official) {
-    merged[h.name.toLowerCase()] = {
-      name: h.name,
-      official: {
-        winRate: h.winRate,
-        pickRate: h.pickRate,
-        banRate: h.banRate,
-      },
-      mlbbgg: null,
-      winRate: h.winRate,
-      pickRate: h.pickRate,
-      banRate: h.banRate,
-      tier: null,
-      counters: h.counters || [],
-      lanes: {},
-      sources: ['mobilelegends.com/rank'],
-    };
-  }
+  const ensureHero = (name) => {
+    const k = normName(name);
+    if (!merged[k]) {
+      merged[k] = {
+        name,
+        pro: null,
+        rank: null,
+        winRate: null,
+        banRate: null,
+        pickRate: null,
+        tier: null,
+        counters: [],
+        lanes: { pro: {}, rank: {} },
+        sources: [],
+      };
+    }
+    return merged[k];
+  };
 
-  let ggTotal = 0;
-  for (const [lane, list] of Object.entries(ggResults)) {
-    ggTotal += list.length;
+  let proTotal = 0;
+  for (const [lane, list] of Object.entries(proResults)) {
+    proTotal += list.length;
     for (const item of list) {
-      const k = item.name.toLowerCase();
-      if (!merged[k]) {
-        merged[k] = {
-          name: item.name,
-          official: null,
-          mlbbgg: null,
-          winRate: item.winRate,
-          banRate: item.banRate,
-          pickRate: item.pickRate,
-          tier: item.tier,
-          counters: [],
-          lanes: {},
-          sources: ['mlbb.gg'],
-        };
-      } else if (!merged[k].sources.includes('mlbb.gg')) {
-        merged[k].sources.push('mlbb.gg');
-      }
-
-      merged[k].lanes[lane] = {
+      const hero = ensureHero(item.name);
+      if (!hero.sources.includes('mlbb.gg/pro')) hero.sources.push('mlbb.gg/pro');
+      hero.lanes.pro[lane] = {
         tier: item.tier,
         winRate: item.winRate,
         banRate: item.banRate,
         pickRate: item.pickRate,
       };
-      const prev = merged[k].mlbbgg;
+      const prev = hero.pro;
       if (!prev || (item.pickRate ?? 0) >= (prev.pickRate ?? 0)) {
-        merged[k].mlbbgg = {
+        hero.pro = {
           lane,
           tier: item.tier,
           winRate: item.winRate,
           banRate: item.banRate,
           pickRate: item.pickRate,
         };
-        if (item.tier) merged[k].tier = item.tier;
+        if (item.tier) hero.tier = item.tier;
       }
     }
   }
 
-  // Apply the 65% mlbb.gg / 35% official MLBB blend to every merged hero
+  let rankTotal = 0;
+  for (const [lane, list] of Object.entries(rankResults)) {
+    rankTotal += list.length;
+    for (const item of list) {
+      const hero = ensureHero(item.name);
+      if (!hero.sources.includes('mlbb.gg/rank-mythic')) hero.sources.push('mlbb.gg/rank-mythic');
+      hero.lanes.rank[lane] = {
+        tier: item.tier,
+        winRate: item.winRate,
+        banRate: item.banRate,
+        pickRate: item.pickRate,
+      };
+      const prev = hero.rank;
+      if (!prev || (item.pickRate ?? 0) >= (prev.pickRate ?? 0)) {
+        hero.rank = {
+          lane,
+          tier: item.tier,
+          winRate: item.winRate,
+          banRate: item.banRate,
+          pickRate: item.pickRate,
+        };
+        // Only use Mythic Rank tier if Pro didn't already assign a tier
+        if (!hero.tier && item.tier) hero.tier = item.tier;
+      }
+    }
+  }
+
+  if (proTotal === 0) errors.push('mlbb.gg Pro returned 0 heroes');
+  if (rankTotal === 0) errors.push('mlbb.gg Mythic Rank returned 0 heroes');
+
+  // Apply the 65% Pro / 35% Mythic Rank blend to every hero
   for (const hero of Object.values(merged)) {
-    const gg = hero.mlbbgg;
-    const off = hero.official;
-    hero.winRate = blendMetric(gg?.winRate, off?.winRate);
-    hero.pickRate = blendMetric(gg?.pickRate, off?.pickRate);
-    hero.banRate = blendMetric(gg?.banRate, off?.banRate);
-    hero.blendWeights = { mlbbgg: MLBBGG_WEIGHT, official: OFFICIAL_WEIGHT };
+    hero.winRate = blendMetric(hero.pro?.winRate, hero.rank?.winRate);
+    hero.pickRate = blendMetric(hero.pro?.pickRate, hero.rank?.pickRate);
+    hero.banRate = blendMetric(hero.pro?.banRate, hero.rank?.banRate);
+    hero.blendWeights = { pro: PRO_WEIGHT, rank: RANK_WEIGHT };
   }
 
   return {
     updatedAt: new Date().toISOString(),
-    weights: { mlbbgg: MLBBGG_WEIGHT, official: OFFICIAL_WEIGHT },
+    weights: { pro: PRO_WEIGHT, rank: RANK_WEIGHT },
     sources: {
-      officialCount: official.length,
-      mlbbggProTotal: ggTotal,
-      mlbbggByLane: Object.fromEntries(
-        Object.entries(ggResults).map(([lane, arr]) => [lane, arr.length])
-      ),
+      uniqueHeroes: Object.keys(merged).length,
+      proTotal,
+      rankTotal,
+      proByLane: Object.fromEntries(Object.entries(proResults).map(([l, a]) => [l, a.length])),
+      rankByLane: Object.fromEntries(Object.entries(rankResults).map(([l, a]) => [l, a.length])),
     },
     debug,
     errors,
@@ -562,5 +371,5 @@ app.get('/api/meta', async (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v8 (exact table columns + 65/35 blend) running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v9 (mlbb.gg only: Pro 65% / Mythic Rank 35%) running on port ${PORT}`);
 });

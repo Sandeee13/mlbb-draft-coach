@@ -1,7 +1,12 @@
-# MLBB Live Draft Coach v8 (Screenshot-Matched Parsers + 65/35 Blend)
+# MLBB Live Draft Coach v9 (mlbb.gg Only — Pro 65% / Mythic Rank 35%)
 
-Fixes based on the actual `mlbb.gg` and `mobilelegends.com/rank` screenshots:
-- **`mlbb.gg` HTML Table Parser:** Dynamically reads `<thead>` headers (`RANK | LANE | HERO | TIER | WIN RATE | BAN RATE | PICK RATE | ROLES`) and maps exact columns. Fixed the fallback column order to `[winRate, banRate, pickRate]` (previously swapped ban/pick).
-- **`mobilelegends.com/rank` DOM Fallback:** Keeps JSON API interception + pagination, and adds a DOM fallback matching `RANKING | HERO | PICK RATE | WIN RATE | BAN RATE`.
-- **65/35 Weighted Blend:** `0.65 * mlbb.gg + 0.35 * official` for `winRate`, `pickRate`, and `banRate`.
-- **Extra Debug Info:** `debug.mlbbggMeta` now logs `tableCount` and `pageTitle` per lane (immediately reveals Cloudflare/challenge pages if blocked).
+Changes from v8:
+- **Removed `mobilelegends.com/rank`** completely. All live stats now come strictly from `mlbb.gg`.
+- **Added all 5 Mythic Rank lane URLs** (`mode=rank&rank_filter=Mythic`) alongside the 5 Pro lane URLs (`mode=pro`).
+- **65/35 Weighted Blend:** `0.65 * mlbb.gg Pro + 0.35 * mlbb.gg Mythic Rank` for `winRate`, `pickRate`, and `banRate` (falls back to whichever mode has data if a hero only appears in one).
+- **Tier Priority:** Uses Pro tier first, then Mythic Rank tier if a hero has no Pro tier.
+- **Full-Roster Sync Fixes (why only 109 synced before):**
+  - Adding Mythic Rank picks up heroes missing from Pro mode.
+  - Increased scroll/pagination loop from 2 to 6 iterations per lane.
+  - Normalized hero name matching (`&` -> `and`, strips spaces/hyphens/dots/apostrophes) in both backend and frontend.
+  - Top bar now displays `Live 65/35: X/134 heroes (Pro Y • Mythic Z)` and logs any unmatched hero names to the browser console.
