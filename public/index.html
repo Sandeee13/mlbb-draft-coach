@@ -467,6 +467,22 @@
       const allyLanes = new Set(allies.map(h => h.role));
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
+      // Analyst Roam & Late-Pick Heuristics (Mobility, Sustain, Anti-Khufra, Anti-Dive)
+      const HEAL_SUSTAIN = ['Estes', 'Rafaela', 'Floryn', 'Angela'];
+      const DISRUPT_ANTI_DIVE = ['Marcel', 'Kalea', 'Kaja', 'Grock', 'Hylos', 'Atlas', 'Khufra', 'Diggie'];
+      const DASH_ROAMERS = ['Mathilda', 'Khufra', 'Chou', 'Arlott', 'Benedetta', 'Kalea', 'Guinevere', 'Gatotkaca'];
+      const DIVE_THREATS = ['Lancelot', 'Hayabusa', 'Fanny', 'Ling', 'Hirara', 'Suyou', 'Joy', 'Cici', 'Pharsa', 'Yu Zhong'];
+
+      const avgAllyMob = allies.length ? allies.reduce((s, a) => s + (a.mob || 5), 0) / allies.length : 6;
+      const allyTankCount = allies.filter(a => (a.tank || 0) >= 8).length;
+      const allyHasFrontline = allies.some(a => (a.tank || 0) >= 8 && (a.role === 'Jungle' || a.role === 'EXP'));
+      const allyHasLowMobUtility = allies.length >= 2 && avgAllyMob <= 5.2 && allyTankCount >= 1;
+      const enemyHasYuZhong = enemies.some(e => e.name === 'Yu Zhong');
+      const enemyHasKhufra = enemies.some(e => e.name === 'Khufra');
+      const enemyDiveCount = enemies.filter(e => DIVE_THREATS.includes(e.name) || (e.mob || 0) >= 8).length;
+      const allyHasNovaria = allies.some(a => a.name === 'Novaria');
+      const mathildaUnavailable = used.has('Mathilda');
+
       return HEROES.filter(h => !used.has(h.name)).map(h => {
         if (step.type === 'ban') {
           let score = h.banScore + h.prio * 0.35;
@@ -506,6 +522,70 @@
           score += 12;
           if (!cHits.length && !sHits.length) tag = 'DENY';
           reasons.push(`Denies ${dHits[0]}`);
+        }
+
+        // --- ANALYST ROAM HEURISTICS ---
+        if (h.role === 'Roam' && !allyLanes.has('Roam')) {
+          // Rule 1: Low-mobility / tanky utility frontline needs speed + sustain
+          if (allyHasLowMobUtility) {
+            if (h.name === 'Mathilda') {
+              score += 36;
+              tag = 'SYNERGY';
+              reasons.unshift('Fixes low team mobility');
+            } else if (h.name === 'Rafaela') {
+              score += mathildaUnavailable ? 36 : 24;
+              tag = 'SYNERGY';
+              reasons.unshift(mathildaUnavailable ? 'Best speed/heal fallback (Mathilda out)' : 'Speed + heal for slow frontline');
+            } else if (HEAL_SUSTAIN.includes(h.name)) {
+              if (h.name === 'Estes' && enemyHasYuZhong) {
+                score += 6;
+                reasons.unshift('UBE sustain (watch out for Yu Zhong dive)');
+              } else {
+                score += 20;
+                reasons.unshift('Amplifies tanky frontline sustain');
+              }
+            }
+          }
+
+          // Rule 2: Already have frontline (e.g., Barats/Fredrinn/Terizla) -> prefer disrupt/tempo support
+          if (allyHasFrontline && DISRUPT_ANTI_DIVE.includes(h.name)) {
+            score += 14;
+          }
+
+          // Rule 3: Enemy has Khufra -> penalize dash roamers, boost anti-dash disruptors
+          if (enemyHasKhufra) {
+            if (DASH_ROAMERS.includes(h.name)) {
+              score -= 22;
+              reasons.push('Avoid dash roam vs Khufra');
+            }
+            if (h.name === 'Marcel') {
+              score += 34;
+              tag = 'COUNTER';
+              reasons.unshift('Disrupts Khufra & dive comps');
+            } else if (['Kaja', 'Grock', 'Kalea', 'Hylos', 'Rafaela', 'Atlas'].includes(h.name)) {
+              score += 16;
+              if (!cHits.length) tag = 'COUNTER';
+              reasons.unshift('Safe disrupt/tempo vs Khufra');
+            }
+          }
+
+          // Rule 4: Enemy dive comp (Lancelot/Hayabusa/Pharsa/Cici etc.)
+          if (enemyDiveCount >= 2 && DISRUPT_ANTI_DIVE.includes(h.name)) {
+            score += 18;
+            if (h.name === 'Marcel') {
+              score += 12;
+              tag = 'COUNTER';
+              reasons.unshift('Top anti-dive disruptor');
+            } else if (!reasons.some(r => r.includes('anti-dive') || r.includes('Disrupts'))) {
+              reasons.unshift('Peels enemy dive');
+            }
+          }
+
+          // Rule 5: Novaria + Marcel combo synergy
+          if (allyHasNovaria && h.name === 'Marcel') {
+            score += 16;
+            reasons.unshift('Novaria-Marcel pickoff combo');
+          }
         }
 
         if (pinned && pinned.heroes.includes(h.name)) {
