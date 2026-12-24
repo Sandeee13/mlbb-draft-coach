@@ -638,14 +638,21 @@
 
     // For our side only, a hero plays the lanes our team plays it in.
     function heroFor(side, h) {
-      const lanes = poolOn && side === mySide && TEAM_ROLES[h.name];
+      let lanes = poolOn && side === mySide && TEAM_ROLES[h.name];
+      // Yu Zhong has first claim on EXP: Belerick and Carmilla go there only once he is banned or taken by the enemy.
+      if (lanes && ['Belerick', 'Carmilla'].includes(h.name)) {
+        const ours = state[side + 'Picks'];
+        const yuZhongGone = getUsed().has('Yu Zhong') && !ours.includes('Yu Zhong');
+        const bothOurs = ours.includes('Belerick') && ours.includes('Carmilla');
+        if (!yuZhongGone && !bothOurs) lanes = ['Roam'];
+      }
       return lanes ? { ...h, role: lanes.includes(h.role) ? h.role : lanes[0], viableRoles: lanes } : h;
     }
     // Heroes that may be suggested for a lane. Falls back to everyone if our pool for it is all gone.
     function candidatesFor(side, lane, used) {
       const open = HEROES.filter(h => !used.has(h.name));
       if (poolOn && side === mySide) {
-        const ours = open.filter(h => TEAM_ROLES[h.name]?.includes(lane)).map(h => heroFor(side, h));
+        const ours = open.filter(h => TEAM_ROLES[h.name]).map(h => heroFor(side, h)).filter(h => h.viableRoles.includes(lane));
         if (ours.length) return ours;
       }
       return open.filter(h => (h.viableRoles || [h.role]).includes(lane));
@@ -1745,6 +1752,7 @@
         x.reason = `Team core (${x.role})`;
       });
       const rest = scored.filter(x => !core.includes(x));
+      core.sort((a, b) => (b.hero.name === 'Yu Zhong') - (a.hero.name === 'Yu Zhong'));
 
       // Surface order on reactive pick turns: Meta-First, #1 overall score guaranteed, Trifecta spotlighted!
       if (!isBanStep && isReactive) {
