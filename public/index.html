@@ -774,11 +774,15 @@
           const nm = (live.name || '').toLowerCase();
           const hero = HEROES.find(h => h.name.toLowerCase() === nm);
           if (!hero) return;
-          if (live.winRate != null) hero.wr = live.winRate;
-          if (live.pickRate != null) hero.pr = live.pickRate;
-          if (live.banRate != null) {
-            hero.br = live.banRate;
-            hero.banScore = Math.round(live.banRate * 100);
+          const blend = (g, o) => (g != null && o != null) ? (g * 0.65 + o * 0.35) : (g ?? o ?? null);
+          const wr = blend(live.mlbbgg?.winRate, live.official?.winRate) ?? live.winRate;
+          const pr = blend(live.mlbbgg?.pickRate, live.official?.pickRate) ?? live.pickRate;
+          const br = blend(live.mlbbgg?.banRate, live.official?.banRate) ?? live.banRate;
+          if (wr != null) hero.wr = wr;
+          if (pr != null) hero.pr = pr;
+          if (br != null) {
+            hero.br = br;
+            hero.banScore = Math.round(br * 100);
           }
           if (live.pickRate != null || live.banRate != null) {
             const prScore = (live.pickRate ?? 0) * 100;
@@ -795,7 +799,7 @@
           dot.classList.add('live');
           const off = data.sources?.officialCount ?? 0;
           const gg = data.sources?.mlbbggProTotal ?? 0;
-          txt.textContent = `Live: ${updated} heroes (Official ${off} • mlbb.gg ${gg})`;
+          txt.textContent = `Live 65/35: ${updated} heroes (mlbb.gg ${gg} • MLBB ${off})`;
         } else {
           dot.classList.remove('live');
           const errHint = Array.isArray(data.errors) && data.errors.length ? data.errors[0] : '0 heroes returned';

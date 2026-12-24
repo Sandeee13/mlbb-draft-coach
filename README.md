@@ -1,9 +1,6 @@
-# MLBB Live Draft Coach v6 (Timeout & Concurrency Fix)
+# MLBB Live Draft Coach v7 (65% mlbb.gg / 35% Official MLBB Blend)
 
-Fixes v5 failing to sync on Render Free tier:
-- Replaced `waitUntil: 'networkidle'` with `domcontentloaded` + bounded waits so pages don't hang.
-- Added 5s `AbortController` timeouts to every `mobilelegends.com/rank` pagination request and capped pagination at 8 pages.
-- Removed the aggressive `scrollTo` + generic button-click loop on `mobilelegends.com/rank`.
-- Capped `mlbb.gg` scrolling to 2 fast passes per lane.
-- Deduplicated concurrent `/api/meta` requests so multiple clicks/loads don't launch multiple Chromium instances and crash memory.
-- Updated `public/index.html` to display the exact error message in the header status bar.
+Changes in v7:
+- **65/35 Weighted Blend:** Every hero's `winRate`, `pickRate`, and `banRate` is blended as `0.65 * mlbb.gg + 0.35 * mobilelegends.com/rank` (if only one source has data for a hero, that source's value is used directly).
+- **Resilient `mlbb.gg` Parser:** Handles both labeled (`WR`/`BR`/`PR`) and positional percentage columns.
+- **Full Diagnostics:** `/api/meta?refresh=true` now includes a `debug` object with HTTP status codes (`officialStatus`, `mlbbggStatuses`), `officialCapturedResponses`, and `officialApiUrl` so you can immediately see if either site is blocking Render.

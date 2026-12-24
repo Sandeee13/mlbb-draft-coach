@@ -9,6 +9,9 @@ app.use(cors());
 app.use(express.static('public'));
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const MLBBGG_WEIGHT = 0.65;
+const OFFICIAL_WEIGHT = 0.35;
+
 const cache = { data: null, updatedAt: 0 };
 let syncInProgress = null;
 
@@ -29,13 +32,27 @@ function parsePercent(str) {
   return n > 1 ? n / 100 : n;
 }
 
+/**
+ * Weighted blend: 65% mlbb.gg + 35% official mobilelegends.com/rank.
+ * If only one source has a value for a metric, returns that value directly.
+ */
+function blendMetric(ggVal, officialVal) {
+  const hasGG = typeof ggVal === 'number' && !Number.isNaN(ggVal);
+  const hasOff = typeof officialVal === 'number' && !Number.isNaN(officialVal);
+  if (hasGG && hasOff) {
+    return Number((ggVal * MLBBGG_WEIGHT + officialVal * OFFICIAL_WEIGHT).toFixed(4));
+  }
+  if (hasGG) return Number(ggVal.toFixed(4));
+  if (hasOff) return Number(officialVal.toFixed(4));
+  return null;
+}
+
 function extractOfficialRecords(payload) {
-  return (
-    payload?.data?.records ||
-    payload?.data?.list ||
-    payload?.records ||
-    []
-  );
+  if (!payload || typeof payload !== 'object') return [];
+  if (Array.isArray(payload?.data?.records)) return payload.data.records;
+  if (Array.isArray(payload?.data?.list)) return payload.data.list;
+  if (Array.isArray(payload?.records)) return payload.records;
+  return [];
 }
 
 function addOfficialRecords(records, heroesMap) {
@@ -60,10 +77,14 @@ function addOfficialRecords(records, heroesMap) {
 
 /**
  * 1. Official MLBB Rank Stats (https://www.mobilelegends.com/rank)
- * Fast capture + bounded API pagination (5s timeout per fetch, max 8 pages).
+ * Captures JSON API responses, safely replays pagination for all heroes,
+ * and logs debug info if blocked or changed.
  */
-async function scrapeOfficialMLBB(browser, errors) {
-  const page = await browser.newPage();
+async function scrapeOfficialMLBB(browser, errors, debug) {
+  const page = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  });
   const captured = [];
   let rankRequest = null;
 
@@ -87,16 +108,18 @@ async function scrapeOfficialMLBB(browser, errors) {
           }
         }
       } catch {
-        // ignore non-JSON or aborted responses
+        // ignore aborted or non-JSON responses
       }
     });
 
-    await page.goto('https://www.mobilelegends.com/rank', {
+    const resp = await page.goto('https://www.mobilelegends.com/rank', {
       waitUntil: 'domcontentloaded',
-      timeout: 20000,
+      timeout: 25000,
     });
-    // Wait up to 8s for the initial rank JSON response
-    for (let i = 0; i < 16 && captured.length === 0; i++) {
+    debug.officialStatus = resp ? resp.status() : null;
+
+    // Wait up to 10s for the rank API JSON
+    for (let i = 0; i < 20 && captured.length === 0; i++) {
       await page.waitForTimeout(500);
     }
     await page.waitForTimeout(800);
@@ -106,7 +129,10 @@ async function scrapeOfficialMLBB(browser, errors) {
       addOfficialRecords(extractOfficialRecords(payload), heroes);
     }
 
-    // If we only got the initial page (~20 heroes), replay the POST API safely
+    debug.officialCapturedResponses = captured.length;
+    debug.officialInitialCount = Object.keys(heroes).length;
+    debug.officialApiUrl = rankRequest?.url || null;
+
     if (rankRequest && rankRequest.method === 'POST' && rankRequest.postData && Object.keys(heroes).length <= 25) {
       const fetchHeaders = {};
       for (const [k, v] of Object.entries(rankRequest.headers || {})) {
@@ -118,7 +144,6 @@ async function scrapeOfficialMLBB(browser, errors) {
 
       try {
         const baseBody = JSON.parse(rankRequest.postData);
-
         const safePost = async (body) => {
           return await page.evaluate(
             async ({ url, headers, body }) => {
@@ -140,7 +165,7 @@ async function scrapeOfficialMLBB(browser, errors) {
           );
         };
 
-        // Attempt 1: Single request asking for 200 heroes
+        // Attempt 1: Single request with pageSize 200
         const bigBody = { ...baseBody };
         if ('pageSize' in baseBody) bigBody.pageSize = 200;
         if ('page_size' in baseBody) bigBody.page_size = 200;
@@ -159,7 +184,7 @@ async function scrapeOfficialMLBB(browser, errors) {
           errors.push(`Official big-page failed: ${e.message}`);
         }
 
-        // Attempt 2: If still <= 25, paginate pages 2..8
+        // Attempt 2: Paginate pages 2..8 if still <= 25
         if (Object.keys(heroes).length <= 25) {
           const pageKey =
             'pageIndex' in baseBody ? 'pageIndex' :
@@ -168,8 +193,8 @@ async function scrapeOfficialMLBB(browser, errors) {
 
           for (let p = 2; p <= 8; p++) {
             try {
-              const resp = await safePost({ ...baseBody, [pageKey]: p });
-              const recs = extractOfficialRecords(resp);
+              const pResp = await safePost({ ...baseBody, [pageKey]: p });
+              const recs = extractOfficialRecords(pResp);
               if (!recs.length) break;
               const added = addOfficialRecords(recs, heroes);
               if (added === 0) break;
@@ -187,7 +212,6 @@ async function scrapeOfficialMLBB(browser, errors) {
     return Object.values(heroes);
   } catch (err) {
     errors.push(`Official MLBB scrape failed: ${err.message}`);
-    console.warn('[Official MLBB] Scrape failed:', err.message);
     return [];
   } finally {
     await page.close().catch(() => {});
@@ -196,10 +220,13 @@ async function scrapeOfficialMLBB(browser, errors) {
 
 /**
  * 2. MLBB.GG Pro Mode Statistics (all 5 lanes)
- * Uses domcontentloaded + short waits so Render Free tier doesn't time out.
+ * Resilient DOM parser: handles labeled (WR/BR/PR) AND positional percentage columns.
  */
-async function scrapeMLBBGGProLane(browser, lane, url, errors) {
-  const page = await browser.newPage();
+async function scrapeMLBBGGProLane(browser, lane, url, errors, debug) {
+  const page = await browser.newPage({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+  });
   const dedup = {};
 
   const parseCurrentDom = async () => {
@@ -208,11 +235,31 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors) {
       const candidates = document.querySelectorAll('tr, [role="row"], a[href*="/heroes/"], .stat-row, li');
       for (const el of candidates) {
         const text = (el.innerText || '').replace(/\s+/g, ' ').trim();
-        if (!text || text.length > 220) continue;
+        if (!text || text.length > 260) continue;
+
+        let wrVal = null;
+        let brVal = null;
+        let prVal = null;
+
         const wr = text.match(/WR\s*([0-9]+(?:\.[0-9]+)?)%/i);
         const br = text.match(/BR\s*([0-9]+(?:\.[0-9]+)?)%/i);
         const pr = text.match(/PR\s*([0-9]+(?:\.[0-9]+)?)%/i);
-        if (!wr && !br && !pr) continue;
+
+        if (wr || br || pr) {
+          if (wr) wrVal = parseFloat(wr[1]) / 100;
+          if (br) brVal = parseFloat(br[1]) / 100;
+          if (pr) prVal = parseFloat(pr[1]) / 100;
+        } else {
+          // Fallback: positional percentages in a table row (e.g., "53.2% 12.4% 8.1%")
+          const pcts = [...text.matchAll(/([0-9]+(?:\.[0-9]+)?)%/g)].map((m) => parseFloat(m[1]) / 100);
+          if (pcts.length >= 2) {
+            wrVal = pcts[0];
+            prVal = pcts[1] ?? null;
+            brVal = pcts[2] ?? null;
+          }
+        }
+
+        if (wrVal == null && brVal == null && prVal == null) continue;
 
         const tierMatch = text.match(/\b(SS|S\+|S|A|B|C|D)\b/);
         const link = el.querySelector('a[href*="/heroes/"]') || (el.matches('a[href*="/heroes/"]') ? el : null);
@@ -228,16 +275,16 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors) {
           const img = el.querySelector('img[alt]');
           if (img) name = img.getAttribute('alt').trim();
         }
-        name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').trim();
+        name = name.replace(/\s+(SS|S\+|S|A|B|C|D)\b.*$/i, '').replace(/\d+(?:\.\d+)?%.*$/, '').trim();
         if (!name || name.length < 2 || name.length > 24) continue;
 
         out.push({
           name,
           lane: laneName,
           tier: tierMatch ? tierMatch[1].toUpperCase() : null,
-          winRate: wr ? parseFloat(wr[1]) / 100 : null,
-          banRate: br ? parseFloat(br[1]) / 100 : null,
-          pickRate: pr ? parseFloat(pr[1]) / 100 : null,
+          winRate: wrVal,
+          banRate: brVal,
+          pickRate: prVal,
         });
       }
       return out;
@@ -256,11 +303,12 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors) {
 
   try {
     await page.setExtraHTTPHeaders({ 'Accept-Language': 'en-US,en;q=0.9' });
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 15000 });
-    await page.waitForTimeout(1500);
+    const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 });
+    debug.mlbbggStatuses[lane] = resp ? resp.status() : null;
+
+    await page.waitForTimeout(2000);
     await parseCurrentDom();
 
-    // At most 2 fast scroll/load-more passes to stay well under Render timeouts
     for (let i = 0; i < 2; i++) {
       await page.evaluate(() => {
         window.scrollTo(0, document.body.scrollHeight);
@@ -272,7 +320,7 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors) {
         });
         if (nextBtn) nextBtn.click();
       }).catch(() => {});
-      await page.waitForTimeout(700);
+      await page.waitForTimeout(800);
       const added = await parseCurrentDom();
       if (added === 0) break;
     }
@@ -280,7 +328,6 @@ async function scrapeMLBBGGProLane(browser, lane, url, errors) {
     return Object.values(dedup);
   } catch (err) {
     errors.push(`mlbb.gg ${lane} failed: ${err.message}`);
-    console.warn(`[mlbb.gg ${lane}] Scrape failed:`, err.message);
     return Object.values(dedup);
   } finally {
     await page.close().catch(() => {});
@@ -292,6 +339,7 @@ async function buildMergedMeta() {
   const ggResults = {};
   let browser;
   const errors = [];
+  const debug = { mlbbggStatuses: {} };
 
   try {
     browser = await chromium.launch({
@@ -299,27 +347,26 @@ async function buildMergedMeta() {
       args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
     });
 
-    official = await scrapeOfficialMLBB(browser, errors);
+    official = await scrapeOfficialMLBB(browser, errors, debug);
     if (!official.length) {
       errors.push('mobilelegends.com/rank returned 0 heroes');
     }
 
-    // Run sequentially to keep RAM usage low on Render Free tier
     for (const { lane, url } of MLBBGG_PRO_LANES) {
-      ggResults[lane] = await scrapeMLBBGGProLane(browser, lane, url, errors);
+      ggResults[lane] = await scrapeMLBBGGProLane(browser, lane, url, errors, debug);
     }
     const ggTotalCheck = Object.values(ggResults).reduce((s, a) => s + a.length, 0);
     if (!ggTotalCheck) {
       errors.push('mlbb.gg returned 0 heroes');
     }
   } catch (err) {
-    console.warn('[Browser] Launch/scrape failed:', err.message);
     errors.push(`Browser error: ${err.message}`);
   } finally {
     if (browser) await browser.close().catch(() => {});
   }
 
   const merged = {};
+
   for (const h of official) {
     merged[h.name.toLowerCase()] = {
       name: h.name,
@@ -360,28 +407,41 @@ async function buildMergedMeta() {
       } else if (!merged[k].sources.includes('mlbb.gg')) {
         merged[k].sources.push('mlbb.gg');
       }
+
       merged[k].lanes[lane] = {
         tier: item.tier,
         winRate: item.winRate,
         banRate: item.banRate,
         pickRate: item.pickRate,
       };
-      merged[k].mlbbgg = {
-        lane,
-        tier: item.tier,
-        winRate: item.winRate,
-        banRate: item.banRate,
-        pickRate: item.pickRate,
-      };
-      if (item.tier) merged[k].tier = item.tier;
-      if (item.winRate != null) merged[k].winRate = item.winRate;
-      if (item.banRate != null) merged[k].banRate = item.banRate;
-      if (item.pickRate != null) merged[k].pickRate = item.pickRate;
+      // Prefer the lane entry with the highest pickRate as the hero's primary mlbb.gg line
+      const prev = merged[k].mlbbgg;
+      if (!prev || (item.pickRate ?? 0) >= (prev.pickRate ?? 0)) {
+        merged[k].mlbbgg = {
+          lane,
+          tier: item.tier,
+          winRate: item.winRate,
+          banRate: item.banRate,
+          pickRate: item.pickRate,
+        };
+        if (item.tier) merged[k].tier = item.tier;
+      }
     }
+  }
+
+  // Apply the 65% mlbb.gg / 35% official MLBB blend to every merged hero
+  for (const hero of Object.values(merged)) {
+    const gg = hero.mlbbgg;
+    const off = hero.official;
+    hero.winRate = blendMetric(gg?.winRate, off?.winRate);
+    hero.pickRate = blendMetric(gg?.pickRate, off?.pickRate);
+    hero.banRate = blendMetric(gg?.banRate, off?.banRate);
+    hero.blendWeights = { mlbbgg: MLBBGG_WEIGHT, official: OFFICIAL_WEIGHT };
   }
 
   return {
     updatedAt: new Date().toISOString(),
+    weights: { mlbbgg: MLBBGG_WEIGHT, official: OFFICIAL_WEIGHT },
     sources: {
       officialCount: official.length,
       mlbbggProTotal: ggTotal,
@@ -389,6 +449,7 @@ async function buildMergedMeta() {
         Object.entries(ggResults).map(([lane, arr]) => [lane, arr.length])
       ),
     },
+    debug,
     errors,
     heroes: Object.values(merged),
   };
@@ -399,7 +460,6 @@ app.get('/api/meta', async (req, res) => {
   const isFresh = cache.data && Date.now() - cache.updatedAt < CACHE_TTL_MS;
   if (!forceRefresh && isFresh) return res.json({ cached: true, ...cache.data });
 
-  // Deduplicate concurrent sync requests so Playwright doesn't OOM Render Free tier
   if (!syncInProgress) {
     syncInProgress = buildMergedMeta()
       .then((data) => {
@@ -421,5 +481,5 @@ app.get('/api/meta', async (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v6 running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v7 (65/35 blend) running on port ${PORT}`);
 });
