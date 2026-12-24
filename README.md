@@ -1,4 +1,11 @@
-# MLBB Live Draft Coach v21
+# MLBB Live Draft Coach v22
+
+Changes from v21:
+- **Best vs Enemy comp (final pick guide):** once the enemy has a pick, a second comp is optimized for matchup odds against them. Team core heroes are not forced; each is kept unless another hero is at least `CORE_EDGE` (1.0) odds points better. Pick recommendations follow this comp.
+- **Goal Comp stays** as the team plan, shown underneath for reference. `Keep` / `Upgrade` apply to it only.
+- Team pool still applies when `Team pool: On`.
+
+## Previous release (v21)
 
 Key upgrades from v20:
 - **Meta-First Trifecta Scoring (`TRIPLE` = Meta + Counter + Nuance):** Restored strong meta priority (`0.90x` on reactive pick turns instead of `0.24x`, `1.15x` on blind turns) with updated `TIER_BASE` (`SS: 50`, `S+: 42`, `S: 34`, `A: 20`, `B: -6`, `C: -22`, `D: -40`) and stricter off-meta scaling (`TIER_COUNTER_MULT` drops `B: 0.58`, `C: 0.36`, `D: 0.18`).
@@ -9,7 +16,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v21-deploy.zip`.
+1. Unzip `mlbb-draft-coach-v22-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v21**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v22**).

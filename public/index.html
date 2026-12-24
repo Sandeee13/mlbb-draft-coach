@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLBB Draft Coach v21</title>
+  <title>MLBB Draft Coach v22</title>
   <style>
     :root {
       --bg: #070b14;
@@ -247,6 +247,7 @@
     .mcn.on-n { color: #5eead4; border-color: rgba(45,212,191,0.55); background: rgba(45,212,191,0.14); }
     .mini-chip.m { color: #fde047; border-color: rgba(250,204,21,0.42); background: rgba(250,204,21,0.12); }
     .badge.COUNTER { background: rgba(251,113,133,0.2); color: var(--red); }
+    .badge.BEST { background: rgba(45,212,191,0.22); color: var(--teal); border: 1px solid rgba(45,212,191,0.55); }
     .badge.GOAL { background: rgba(250,204,21,0.18); color: var(--gold); }
     .badge.SYNERGY { background: rgba(52,211,153,0.2); color: var(--green); }
     .badge.DENY { background: rgba(167,139,250,0.22); color: var(--purple); }
@@ -378,7 +379,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v21</span>
+        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v22</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -657,7 +658,7 @@
       }
       return open.filter(h => (h.viableRoles || [h.role]).includes(lane));
     }
-    function togglePool() { poolOn = !poolOn; prevGoalBySide = { blue: null, red: null }; goalDiffLog = []; render(); }
+    function togglePool() { poolOn = !poolOn; prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = []; render(); }
 
     // --- SAVED DRAFT & UNDO ---
     const DRAFT_KEY = 'mlbb_draft_v1';
@@ -695,7 +696,8 @@
     function undoDraft() {
       if (!undoStack.length || !useDraft(JSON.parse(undoStack.pop()))) return;
       prevGoalBySide = { blue: null, red: null };
-      goalDiffLog = []; lastDiffHighlight = new Set(); currentGoalComp = null;
+      prevBestBySide = { blue: null, red: null };
+      goalDiffLog = []; lastDiffHighlight = new Set(); currentGoalComp = null; currentBestComp = null;
       render();
     }
 
@@ -721,6 +723,8 @@
     let goalLockMode = 'auto';  // 'auto' | 'keep'
     let currentGoalComp = null;
     let prevGoalBySide = { blue: null, red: null };
+    let currentBestComp = null;   // final answer: strongest comp vs the revealed enemy picks
+    let prevBestBySide = { blue: null, red: null };
     let goalDiffLog = [];
     let lastDiffHighlight = new Set();
     let state = emptyState();
@@ -757,7 +761,9 @@
       prevGoalBySide = { blue: null, red: null };
       goalDiffLog = [];
       lastDiffHighlight = new Set();
+      prevBestBySide = { blue: null, red: null };
       currentGoalComp = null;
+      currentBestComp = null;
       goalLockMode = 'auto';
       render();
     }
@@ -1174,6 +1180,9 @@
       return { label, tf, po, sp, conflict };
     }
 
+    // In the Best vs Enemy comp a team core hero is kept unless another hero is at least this many odds points better.
+    const CORE_EDGE = 1.0;
+
     // --- DYNAMIC GOAL COMP OPTIMIZER (Flex-Aware + Leverage-First + 2-Pass Swap Upgrades!) ---
     function computeGoalComp(side, used, prevGoal, options = {}) {
       const opp = side === 'blue' ? 'red' : 'blue';
@@ -1182,6 +1191,10 @@
       const lockedNames = new Set(lockedAllies.map(h => h.name));
       const lockedAssign = assignRolesBestEffort(lockedAllies);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
+      // options.vsEnemy: the final comp. Once the enemy shows a pick, nothing is forced or frozen; matchup odds decide.
+      const counterMode = Boolean(options.vsEnemy) && enemies.length > 0;
+      const keepPlan = goalLockMode === 'keep' && !options.vsEnemy;
+      const coreEdge = h => (counterMode && poolOn && side === mySide && TEAM_CORE.includes(h.name)) ? CORE_EDGE : 0;
 
       // Candidate scoring inside Goal Comp (Meta-First Trifecta: Meta + Counter + Nuance!)
       const candidateGain = (h, curTeam, curEnemies, role) => {
@@ -1255,7 +1268,7 @@
       };
 
       const seatCore = () => {
-        if (!poolOn || side !== mySide) return [];
+        if (counterMode || !poolOn || side !== mySide) return [];
         const cores = TEAM_CORE.filter(n => !used.has(n)).map(n => heroFor(side, getHero(n)));
         const lanes = ALL_ROLES.filter(r => !lockedAssign[r] && cores.some(c => c.viableRoles.includes(r)));
         let best = { seats: [], score: -Infinity };
@@ -1289,7 +1302,7 @@
         roleRationale[lane] = `team core • ${why}`;
       });
 
-      if (goalLockMode === 'keep' && prevGoal && !options.forceAuto) {
+      if (keepPlan && prevGoal && !options.forceAuto) {
         const openRoles = ALL_ROLES.filter(r => !byRole[r]);
         for (const r of openRoles) {
           const prevH = prevGoal.byRole?.[r];
@@ -1331,11 +1344,13 @@
       }
 
       // STEP 2: 2-Pass Coordinate-Ascent Swap Optimizer ("Upgrades unlocked slots to MAXIMIZE team odds!")
-      if (goalLockMode !== 'keep' || options.forceAuto) {
+      if (!keepPlan || options.forceAuto) {
         const lockedRolesSet = new Set(Object.keys(lockedAssign));
         const unlockedRoles = ALL_ROLES.filter(r => !lockedRolesSet.has(r) && byRole[r] && !coreSeats.some(c => c.lane === r));
 
-        for (let pass = 0; pass < 2; pass++) {
+        const tieWeight = counterMode ? 0.01 : 0.045;
+        const maxPasses = counterMode ? 6 : 2;
+        for (let pass = 0; pass < maxPasses; pass++) {
           let improved = false;
           for (const r of unlockedRoles) {
             const curH = byRole[r];
@@ -1344,16 +1359,16 @@
             // Include soft synergy+meta tiebreak so equally-odd options pick higher-impact kits
             const curCG = candidateGain(curH, others, enemies, r);
             let bestH = curH;
-            let bestObj = curEv.objectiveScore + curCG.score * 0.045;
+            let bestObj = curEv.objectiveScore + curCG.score * tieWeight + coreEdge(curH);
             let bestWhy = roleRationale[r];
 
             const pool = candidatesFor(side, r, used).filter(h => !others.some(o => o.name === h.name));
             for (const h of pool) {
               if (h.name === curH.name) continue;
               const cg = candidateGain(h, others, enemies, r);
-              if (cg.score < curCG.score - 22) continue; // fast prune
+              if (!counterMode && cg.score < curCG.score - 22) continue; // fast prune (goal plan only: it can hide counters)
               const ev = evaluateTeamOdds([...others, h], enemies);
-              const obj = ev.objectiveScore + cg.score * 0.045;
+              const obj = ev.objectiveScore + cg.score * tieWeight + coreEdge(h);
               if (obj > bestObj + 0.12) {
                 bestObj = obj;
                 bestH = h;
@@ -1368,6 +1383,47 @@
           }
           if (!improved) break;
         }
+
+        // Two-slot swaps: finds pairs that only pay off together (synergy, damage split, engage + follow-up).
+        if (counterMode) {
+          const teamObj = team => evaluateTeamOdds(team, enemies).objectiveScore
+            + team.reduce((t, h) => t + coreEdge(h) + candidateGain(h, team.filter(x => x !== h), enemies, null).score * tieWeight, 0);
+          const shortlist = {};
+          for (const r of unlockedRoles) {
+            shortlist[r] = candidatesFor(side, r, used)
+              .map(h => {
+                const others = ALL_ROLES.map(rr => rr === r ? null : byRole[rr]).filter(x => x && x.name !== h.name);
+                return { h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + coreEdge(h) + candidateGain(h, others, enemies, r).score * tieWeight };
+              })
+              .sort((a, b) => b.v - a.v).slice(0, 14).map(x => x.h);
+          }
+          for (let pass = 0; pass < 3; pass++) {
+            let top = { obj: teamObj(ALL_ROLES.map(r => byRole[r]).filter(Boolean)) + 0.12, swap: null };
+            for (let i = 0; i < unlockedRoles.length; i++) {
+              for (let j = i + 1; j < unlockedRoles.length; j++) {
+                const r1 = unlockedRoles[i], r2 = unlockedRoles[j];
+                const rest = ALL_ROLES.filter(r => r !== r1 && r !== r2).map(r => byRole[r]).filter(Boolean);
+                const taken = new Set(rest.map(h => h.name));
+                for (const a of shortlist[r1]) {
+                  if (taken.has(a.name)) continue;
+                  for (const b of shortlist[r2]) {
+                    if (a.name === b.name || taken.has(b.name)) continue;
+                    const obj = teamObj([...rest, a, b]);
+                    if (obj > top.obj) top = { obj, swap: [r1, a, r2, b] };
+                  }
+                }
+              }
+            }
+            if (!top.swap) break;
+            const [r1, a, r2, b] = top.swap;
+            [[r1, a], [r2, b]].forEach(([r, h]) => {
+              if (byRole[r].name === h.name) return;
+              byRole[r] = h;
+              const others = ALL_ROLES.map(rr => rr === r ? null : byRole[rr]).filter(Boolean);
+              roleRationale[r] = candidateGain(h, others, enemies, r).reason;
+            });
+          }
+        }
       }
 
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
@@ -1377,7 +1433,7 @@
       // Compute Upgrade / Ban-Pivot Diff vs previous Goal Comp!
       const diffEvents = [];
       const changedRoles = new Set();
-      if (prevGoal && prevGoal.byRole && side === mySide) {
+      if (options.vsEnemy && prevGoal && prevGoal.byRole && side === mySide) {
         const prevSig = prevGoal.sig;
         const curSig = JSON.stringify({
           m: state[side + 'Picks'], e: state[opp + 'Picks'],
@@ -1419,6 +1475,7 @@
 
       const compObj = {
         side,
+        counterMode,
         sig: curSig,
         anchor: lockedAllies[0] ? lockedAllies[0].name : null,
         identity: idInfo.label,
@@ -1467,8 +1524,9 @@
       const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
-      // Compute Goal Comp for `side` (for mySide we already updated prevGoalBySide in render)
-      const activeGoal = (side === mySide && currentGoalComp) ? currentGoalComp : computeGoalComp(side, used, null);
+      // Recommendations follow the Best vs Enemy comp, not the team plan.
+      const activeGoal = (side === mySide && currentBestComp) ? currentBestComp : computeGoalComp(side, used, null, { vsEnemy: true });
+      const planLabel = activeGoal.counterMode ? 'Best vs Enemy' : 'Goal Comp';
       const isReactive = enemies.length >= 1;
       const allyCount = allies.length;
       const sh = analyzeTeamShape(allies);
@@ -1509,7 +1567,7 @@
           let cBanTotal = 0;
           for (const a of threatTargets) {
             const lbl = counterTierLabel(h, a);
-            const prefix = allies.includes(a) ? 'your' : 'goal';
+            const prefix = allies.includes(a) ? 'your' : 'planned';
             if (lbl === 'H') { cBanTotal += 26; maxCounterLabel = maxCounterLabel || `High counter to ${prefix} ${a.name}`; }
             else if (lbl === 'M') { cBanTotal += 16; maxCounterLabel = maxCounterLabel || `Med counter to ${prefix} ${a.name}`; }
             else if (lbl === 'L') { cBanTotal += 8; }
@@ -1637,10 +1695,10 @@
         if (isGoalPick) {
           score += 18;
           const gWhy = activeGoal.roleRationale[assignedRole] || activeGoal.roleRationale[h.role];
-          chips.push({ cls:'g', txt: `Goal ${assignedRole}${gWhy ? ': ' + gWhy : ''}` });
+          chips.push({ cls:'g', txt: `${planLabel} ${assignedRole}${gWhy ? ': ' + gWhy : ''}` });
           if (tag === 'PRIO') {
             tag = 'GOAL';
-            reasons.push(`Goal Comp ${assignedRole}${gWhy ? ' (' + gWhy + ')' : ''}`);
+            reasons.push(`${planLabel} ${assignedRole}${gWhy ? ' (' + gWhy + ')' : ''}`);
           }
         }
 
@@ -1705,7 +1763,7 @@
           chips.push({ cls:'g', txt: `Pinned: ${pinned.name}` });
         }
 
-        // Compute direct odds delta if swapped into current Goal Comp
+        // Compute direct odds delta if swapped into the Best vs Enemy comp
         let oddsDelta = 0;
         if (activeGoal && bothSidesPicked()) {
           const curInRole = activeGoal.byRole[assignedRole];
@@ -1743,16 +1801,19 @@
         };
       }).sort((a, b) => b.score - a.score);
 
-      // On our pick turns the planned core heroes lead the list, in their planned lanes.
-      const core = isBanStep ? [] : scored.filter(x => activeGoal?.coreNames?.has(x.hero.name));
+      // Before the enemy picks, the planned core leads. After that, the Best vs Enemy heroes still to pick lead.
+      const inPlan = x => activeGoal.counterMode ? activeGoal.names.has(x.hero.name) : activeGoal.coreNames.has(x.hero.name);
+      const core = isBanStep ? [] : scored.filter(inPlan);
       core.forEach(x => {
-        x.tag = 'CORE';
+        x.tag = activeGoal.counterMode ? 'BEST' : 'CORE';
         x.role = ALL_ROLES.find(r => activeGoal.byRole[r]?.name === x.hero.name) || x.role;
-        x.isFlexSlot = false;
-        x.reason = `Team core (${x.role})`;
+        x.isFlexSlot = x.role !== x.hero.role;
+        x.reason = activeGoal.counterMode
+          ? `Best vs enemy ${x.role}: ${activeGoal.roleRationale[x.role] || 'highest odds'}`
+          : `Team core (${x.role})`;
       });
       const rest = scored.filter(x => !core.includes(x));
-      core.sort((a, b) => (b.hero.name === 'Yu Zhong') - (a.hero.name === 'Yu Zhong'));
+      if (!activeGoal.counterMode) core.sort((a, b) => (b.hero.name === 'Yu Zhong') - (a.hero.name === 'Yu Zhong'));
 
       // Surface order on reactive pick turns: Meta-First, #1 overall score guaranteed, Trifecta spotlighted!
       if (!isBanStep && isReactive) {
@@ -1763,7 +1824,7 @@
             result.push(item); picked.add(item.hero.name);
           }
         };
-        // 1. Always show true #1 highest-scoring pick first (meta stays king!)
+        // 1. Best vs Enemy heroes first, then the highest overall score
         core.forEach(pushUnique);
         pushUnique(scored[0]);
         // 2. Best Meta Trifecta (M + C + N all at once)
@@ -1831,16 +1892,17 @@
       });
     }
 
-    function buildGoalCompHtml(compact = false) {
-      if (!currentGoalComp) return '';
-      const gc = currentGoalComp;
+    // isBest: the final comp card. Otherwise the team plan card, shown for reference once the enemy has picked.
+    function buildGoalCompHtml(compact = false, isBest = false) {
+      const gc = isBest ? currentBestComp : currentGoalComp;
+      if (!gc) return '';
       const oddsCls = gc.winOdds >= 53 ? '' : (gc.winOdds >= 48 ? 'even' : 'behind');
       const sideLabel = gc.side === 'blue' ? 'BLUE' : 'RED';
       const slotsHtml = ALL_ROLES.map(r => {
         const h = gc.byRole[r];
         if (!h) return '';
         const locked = gc.lockedRoles.has(r) && gc.lockedNames.has(h.name);
-        const isUp = lastDiffHighlight.has(r);
+        const isUp = isBest && lastDiffHighlight.has(r);
         const cls = locked ? 'goal-slot locked' : (isUp ? 'goal-slot next-target upgraded' : 'goal-slot next-target');
         const clickAttr = locked ? '' : `onclick="assignGoalHero('${escAttr(h.name)}')"`;
         const flexTxt = h.role !== r ? ' ★' : '';
@@ -1858,7 +1920,7 @@
         return `<span class="odds-pill ${cls}">${lbl} ${sign}${v}%</span>`;
       };
 
-      const latest = gc.latestDiffs && gc.latestDiffs[0] ? gc.latestDiffs[0] : (goalDiffLog[0] || null);
+      const latest = !isBest ? null : (gc.latestDiffs && gc.latestDiffs[0] ? gc.latestDiffs[0] : (goalDiffLog[0] || null));
       const diffHtml = latest ? `<div class="goal-diff-bar ${latest.type === 'PIVOT' ? 'pivot' : ''}">
         <strong>${latest.type === 'PIVOT' ? 'BAN/PICK PIVOT' : 'UPGRADED'} (${latest.role}):</strong> ${escHtml(latest.from)} → <strong>${escHtml(latest.to)}</strong> ${latest.delta == null ? '' : `(${latest.delta >= 0 ? '+' : ''}${latest.delta}% odds)`} • ${escHtml(latest.reason)}
       </div>` : '';
@@ -1866,13 +1928,15 @@
       return `<div class="goal-comp-card">
         <div class="goal-comp-head">
           <div>
-            <div class="goal-comp-title">My Goal Comp (${sideLabel}) • ${escHtml(gc.identity)}</div>
-            <div class="goal-comp-sub">${gc.anchor ? `Anchored on ${escHtml(gc.anchor)}` : 'Preview plan — locks on your Pick 1'} • ${goalLockMode === 'auto' ? 'Auto-upgrades on enemy moves' : 'Plan kept (pivots only on bans)'}</div>
+            <div class="goal-comp-title">${isBest ? 'Best vs Enemy' : 'My Goal Comp'} (${sideLabel}) • ${escHtml(gc.identity)}</div>
+            <div class="goal-comp-sub">${isBest
+              ? 'Final pick guide • re-optimized against enemy picks'
+              : `${gc.anchor ? `Anchored on ${escHtml(gc.anchor)}` : 'Preview plan — locks on your Pick 1'} • ${goalLockMode === 'auto' ? 'Team plan, auto-updates' : 'Plan kept (changes only on bans)'}`}</div>
           </div>
           <div class="goal-comp-right">
             ${gc.hasOdds ? `<span class="goal-comp-odds ${oddsCls}">${gc.winOdds.toFixed(1)}% Odds</span>` : `<span class="odds-pill">Odds after both teams pick</span>`}
-            <button class="btn-mini gold" onclick="forceUpgradeGoal()" title="Re-optimize all open slots for max odds">Upgrade</button>
-            <button class="btn-mini ${goalLockMode === 'keep' ? 'active' : ''}" onclick="toggleGoalLock()" title="Keep plan steady unless banned">${goalLockMode === 'keep' ? 'Kept' : 'Keep'}</button>
+            ${isBest ? '' : `<button class="btn-mini gold" onclick="forceUpgradeGoal()" title="Re-optimize the team plan">Upgrade</button>
+            <button class="btn-mini ${goalLockMode === 'keep' ? 'active' : ''}" onclick="toggleGoalLock()" title="Keep plan steady unless banned">${goalLockMode === 'keep' ? 'Kept' : 'Keep'}</button>`}
           </div>
         </div>
         <div class="goal-comp-row">${slotsHtml}</div>
@@ -1894,11 +1958,13 @@
       const coachGoalMount = document.getElementById('coachGoalMount');
       const diffLogEl = document.getElementById('coachDiffLog');
 
-      draftGoalMount.innerHTML = buildGoalCompHtml(true);
-      coachGoalMount.innerHTML = buildGoalCompHtml(false);
+      // Once the enemy has a pick, the Best vs Enemy comp goes on top and the team plan sits below it.
+      const showBest = Boolean(currentBestComp?.counterMode);
+      draftGoalMount.innerHTML = (showBest ? buildGoalCompHtml(true, true) : '') + buildGoalCompHtml(true);
+      coachGoalMount.innerHTML = (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
 
       diffLogEl.innerHTML = goalDiffLog.length ? `<div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Goal Comp Upgrade History</div>
+        <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Comp Change History</div>
         ${goalDiffLog.map(d => `<div class="audit-item ${d.type === 'PIVOT' ? 'warn' : 'info'}" style="margin-bottom:4px;font-size:12px;padding:5px 8px;">
           <strong>${d.type} (${d.role}):</strong> ${escHtml(d.from)} → ${escHtml(d.to)} ${d.delta == null ? '' : `(${d.delta >= 0 ? '+' : ''}${d.delta}%)`} • ${escHtml(d.reason)}
         </div>`).join('')}
@@ -1967,7 +2033,7 @@
             <strong style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">#${i + 1} ${escHtml(r.hero.name)} <span style="color:var(--muted);font-weight:500;">(${r.role}${r.isFlexSlot ? ' flex' : ''})</span> ${mcnHtml(r)}</strong>
             <span class="badge ${tagClass(r.tag)}">${r.tag} • ${r.score}</span>
           </div>
-          <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Goal odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
+          <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Comp odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
           ${chipsHtml ? `<div class="chip-row">${chipsHtml}</div>` : ''}
         </div>`;
       }).join('');
@@ -1976,7 +2042,7 @@
     function renderPool() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const used = getUsed();
-      const goalNames = currentGoalComp?.names || new Set();
+      const goalNames = currentBestComp?.names || new Set();
       const list = HEROES
         .filter(h => (activeLane === 'ALL' || (h.viableRoles || [h.role]).includes(activeLane) || (poolOn && TEAM_ROLES[h.name]?.includes(activeLane))) && h.name.toLowerCase().includes(q))
         .sort((a, b) => (goalNames.has(b.name) ? 1 : 0) - (goalNames.has(a.name) ? 1 : 0) || (b.prio ?? -1) - (a.prio ?? -1) || a.name.localeCompare(b.name));
@@ -2000,7 +2066,7 @@
 
       // 0. Live Matchup Odds (Locked vs Goal)
       const lockedOdds = evaluateTeamOdds(myTeam, oppTeam);
-      const goalOdds = currentGoalComp?.winOdds || 50;
+      const goalOdds = currentBestComp?.winOdds || 50;
       const bd = lockedOdds.breakdown;
       const pill = (lbl, v) => `<span class="odds-pill ${v > 0.05 ? 'pos' : (v < -0.05 ? 'neg' : '')}">${lbl} ${v > 0 ? '+' : ''}${v}%</span>`;
       document.getElementById('analyticsOdds').innerHTML = !bothSidesPicked()
@@ -2013,7 +2079,7 @@
           </div>
           <div style="text-align:right;">
             <div style="font-size:15px;font-weight:800;color:var(--teal);">${goalOdds.toFixed(1)}%</div>
-            <div style="font-size:12px;color:var(--muted);">With Goal Comp</div>
+            <div style="font-size:12px;color:var(--muted);">With Best vs Enemy</div>
           </div>
         </div>`;
 
@@ -2119,7 +2185,7 @@
       document.getElementById('laneCoverage').innerHTML = cov(blue, bMap, 'BLUE TEAM', 'var(--blue)') + cov(red, rMap, 'RED TEAM', 'var(--red)');
 
       // 6. Threat Exposure & Comp Audit
-      const vulns = getCompVulnerabilities(myTeam, currentGoalComp);
+      const vulns = getCompVulnerabilities(myTeam, currentBestComp);
       document.getElementById('threatAudit').innerHTML = vulns.length
         ? vulns.map(v => `<div class="audit-item warn"><strong>Vulnerability:</strong> ${escHtml(v.text)}</div>`).join('')
         : `<div class="audit-item good">No critical unaddressed comp vulnerabilities detected yet.</div>`;
@@ -2154,6 +2220,8 @@
       // ALWAYS compute & update MY team's Goal Comp (never flips to enemy side!)
       currentGoalComp = computeGoalComp(mySide, used, prevGoalBySide[mySide], { forceAuto });
       prevGoalBySide[mySide] = currentGoalComp;
+      currentBestComp = computeGoalComp(mySide, used, prevBestBySide[mySide], { vsEnemy: true });
+      prevBestBySide[mySide] = currentBestComp;
 
       renderBoard();
       renderCoach();
