@@ -1,20 +1,26 @@
-# MLBB Draft Coach (Ready-to-Deploy Package)
+# MLBB Live Draft Coach v2 (Complete 134 Heroes + Pro Mode Scraper)
 
-Mobile-friendly, in-game left-vs-right MLBB Draft Coach with a built-in live stats proxy.
+Clean, mobile-friendly in-game left-vs-right MLBB Draft Coach with a live backend scraper targeting:
+- Official MLBB Rank Stats (`https://www.mobilelegends.com/rank`)
+- MLBB.GG Pro Mode Statistics across all 5 lanes:
+  - Roam (`https://mlbb.gg/statistics?lane=Roam&mode=pro`)
+  - Exp Lane (`https://mlbb.gg/statistics?lane=Exp+Lane&mode=pro`)
+  - Jungle (`https://mlbb.gg/statistics?lane=Jungle&mode=pro`)
+  - Mid Lane (`https://mlbb.gg/statistics?lane=Mid+Lane&mode=pro`)
+  - Gold Lane (`https://mlbb.gg/statistics?lane=Gold+Lane&mode=pro`)
 
-## Super Simple Deploy (No Terminal Needed)
-
-1. Unzip this folder.
-2. Go to **github.com** -> click **New repository** -> name it `mlbb-draft-coach` -> click **Create repository**.
-3. Click **uploading an existing file**, drag all files inside this folder (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and the `public` folder) into GitHub, and click **Commit changes**.
-4. Go to **render.com** -> sign in with GitHub -> click **New +** -> **Web Service**.
-5. Pick your `mlbb-draft-coach` repo -> set Region to **Singapore** -> Runtime **Docker** -> Instance Type **Free**.
-6. Under **Advanced**, set **Health Check Path** to `/health`.
-7. Click **Create Web Service**. Wait 3–6 minutes for it to turn **Live**.
-8. Open your Render URL on your phone and tap **Add to Home Screen**!
+## Simple Deploy (GitHub + Render)
+1. Unzip this package.
+2. Upload all files (`server.js`, `package.json`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) to a new GitHub repository.
+3. On **render.com**, create a new **Web Service** from that repo:
+   - **Region:** Singapore
+   - **Runtime:** Docker
+   - **Instance Type:** Free (or Starter for extra RAM during Playwright scrapes)
+   - **Health Check Path:** `/health`
+4. Open the live URL on your phone and tap **Add to Home Screen**.
 
 ## Endpoints
-- `/` — Mobile-friendly MLBB Draft Coach app
-- `/api/meta` — Live merged stats (cached 6 hours)
-- `/api/meta?refresh=true` — Force a fresh scrape after a new patch
-- `/health` — Health check for Render
+- `/` — MLBB Live Draft Coach web app
+- `/api/meta` — Merged live stats from Official MLBB + all 5 MLBB.GG Pro lane pages (cached 6h)
+- `/api/meta?refresh=true` — Force a fresh scrape
+- `/health` — Health check endpoint

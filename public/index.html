@@ -3,258 +3,269 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MLBB Live Draft Coach</title>
+  <title>MLBB Draft Coach</title>
   <style>
     :root {
-      --bg: #080d18;
-      --panel: #101828;
-      --panel-2: #172238;
-      --border: #243350;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+      --bg: #070b14;
+      --surface: #0f1626;
+      --surface-2: #162035;
+      --border: #22304a;
+      --text: #f8fafc;
+      --muted: #8b9bb4;
       --blue: #38bdf8;
-      --blue-bg: rgba(56, 189, 248, 0.14);
+      --blue-soft: rgba(56, 189, 248, 0.14);
       --red: #fb7185;
-      --red-bg: rgba(251, 113, 133, 0.14);
+      --red-soft: rgba(251, 113, 133, 0.14);
       --gold: #facc15;
       --green: #34d399;
       --purple: #a78bfa;
+      --radius: 12px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    html, body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding-bottom: 68px;
+      overflow-x: hidden;
     }
-    header {
+    body { padding-bottom: 72px; }
+
+    /* Top Bar */
+    .topbar {
       position: sticky; top: 0; z-index: 40;
-      background: rgba(8, 13, 24, 0.94);
-      backdrop-filter: blur(8px);
+      background: rgba(7, 11, 20, 0.92);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 12px;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .brand { font-weight: 800; font-size: 14px; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px; }
-    .brand span { color: var(--gold); }
-    .header-actions { display: flex; gap: 6px; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; letter-spacing: 0.3px; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .brand-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .brand small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); }
+    .top-controls { display: flex; gap: 6px; align-items: center; }
+
     button, select, input {
-      font-family: inherit; font-size: 12px; color: var(--text);
-      background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 8px; padding: 6px 10px;
+      font-family: inherit; color: var(--text);
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 12px; outline: none;
     }
-    button { cursor: pointer; font-weight: 600; }
-    button.active, button.primary { background: var(--blue); color: #06101f; border-color: var(--blue); }
-    button.danger { background: rgba(251,113,133,0.18); border-color: var(--red); color: var(--red); }
+    button { cursor: pointer; font-weight: 600; padding: 6px 10px; transition: background 0.15s, border-color 0.15s; }
+    button:active { transform: scale(0.97); }
+    button.btn-ghost { background: transparent; }
+    button.btn-blue { background: var(--blue); color: #051221; border-color: var(--blue); }
+    button.btn-red { background: rgba(251,113,133,0.12); color: var(--red); border-color: rgba(251,113,133,0.35); }
+    select, input { padding: 7px 10px; }
 
-    .status-bar {
-      font-size: 11px; color: var(--muted);
-      background: var(--panel); border-bottom: 1px solid var(--border);
-      padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    .app { max-width: 980px; margin: 0 auto; padding: 12px; }
+
+    /* Turn & Ban Strip */
+    .ban-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 10px; margin-bottom: 10px;
     }
-    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; background: var(--gold); }
-    .dot.live { background: var(--green); }
-
-    .container { max-width: 1100px; margin: 0 auto; padding: 10px; }
-
-    /* Ban Bar */
-    .ban-bar {
-      display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
-      margin-bottom: 10px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 8px;
+    .turn-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
     }
-    .bans { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
-    .bans.red { justify-content: flex-end; }
+    .turn-pill {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .turn-pill.blue { color: var(--blue); border-color: var(--blue); background: var(--blue-soft); }
+    .turn-pill.red { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+    .side-toggle { font-size: 11px; color: var(--muted); cursor: pointer; }
+    .side-toggle strong { color: var(--text); }
+
+    .ban-row {
+      display: grid; grid-template-columns: 1fr 12px 1fr; gap: 6px; align-items: center;
+    }
+    .ban-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .ban-group.ranked { grid-template-columns: repeat(3, 1fr); }
+    .ban-vs { font-size: 9px; text-align: center; color: var(--muted); font-weight: 700; }
     .ban-slot {
-      min-width: 44px; height: 34px; border-radius: 6px;
-      border: 1px dashed var(--border); background: rgba(255,255,255,0.03);
-      font-size: 9px; display: flex; align-items: center; justify-content: center;
-      text-align: center; padding: 2px; color: var(--muted); cursor: pointer;
+      height: 30px; border-radius: 6px;
+      border: 1px dashed rgba(148,163,184,0.28);
+      background: rgba(255,255,255,0.02);
+      font-size: 9px; font-weight: 600; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      padding: 0 3px; text-align: center; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .ban-slot.filled { border-style: solid; color: var(--text); font-weight: 700; text-decoration: line-through; opacity: 0.85; }
-    .ban-slot.blue.active-slot { border: 2px solid var(--blue); box-shadow: 0 0 8px var(--blue-bg); }
-    .ban-slot.red.active-slot { border: 2px solid var(--red); box-shadow: 0 0 8px var(--red-bg); }
-    .turn-badge {
-      text-align: center; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
-      background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap;
+    .ban-slot.filled {
+      border-style: solid; border-color: var(--border);
+      background: var(--surface-2); color: var(--text);
+      text-decoration: line-through; opacity: 0.85;
     }
-    .turn-badge.blue { border-color: var(--blue); color: var(--blue); }
-    .turn-badge.red { border-color: var(--red); color: var(--red); }
+    .ban-slot.active-blue { border: 1.5px solid var(--blue); background: var(--blue-soft); color: var(--blue); }
+    .ban-slot.active-red { border: 1.5px solid var(--red); background: var(--red-soft); color: var(--red); }
 
-    /* In-Game Left vs Right Draft Board */
-    .board {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    /* Authentic Left vs Right Pick Board */
+    .draft-board {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;
     }
     .team-col { display: flex; flex-direction: column; gap: 6px; }
-    .team-head {
-      font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
-      display: flex; justify-content: space-between; padding: 0 4px;
+    .team-title {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 10px; font-weight: 800; letter-spacing: 0.7px; padding: 0 4px 2px;
     }
-    .team-head.blue { color: var(--blue); }
-    .team-head.red { color: var(--red); }
-    .slot {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      padding: 8px; min-height: 52px; display: flex; align-items: center; justify-content: space-between;
-      cursor: pointer; transition: border-color 0.15s;
+    .team-title.blue { color: var(--blue); }
+    .team-title.red { color: var(--red); }
+
+    .pick-slot {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; min-height: 50px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: pointer; transition: border-color 0.15s, background 0.15s;
     }
-    .slot.blue { border-left: 3px solid var(--blue); }
-    .slot.red { border-right: 3px solid var(--red); flex-direction: row-reverse; text-align: right; }
-    .slot.active-slot { box-shadow: 0 0 0 2px var(--gold); background: var(--panel-2); }
-    .slot-name { font-size: 13px; font-weight: 700; }
-    .slot-sub { font-size: 10px; color: var(--muted); }
-    .slot-tag { font-size: 9px; padding: 2px 5px; border-radius: 4px; background: var(--panel-2); color: var(--gold); font-weight: 700; }
+    .pick-slot.blue { border-left: 3px solid var(--blue); }
+    .pick-slot.red { border-right: 3px solid var(--red); flex-direction: row-reverse; text-align: right; }
+    .pick-slot.active {
+      border-color: var(--gold); background: var(--surface-2);
+      box-shadow: 0 0 0 1px rgba(250,204,21,0.45);
+    }
+    .p-name { font-size: 13px; font-weight: 700; line-height: 1.15; }
+    .p-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .p-empty { font-size: 11px; color: rgba(148,163,184,0.45); font-weight: 600; }
+    .tier-chip {
+      font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px;
+      background: rgba(250,204,21,0.14); color: var(--gold); flex-shrink: 0;
+    }
+    .tier-chip.SS { background: rgba(251,113,133,0.22); color: #fda4af; }
+    .tier-chip.Sp { background: rgba(250,204,21,0.22); color: var(--gold); }
 
     /* Coach Strip */
-    .section-title {
-      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
-      color: var(--muted); margin: 10px 2px 6px; display: flex; justify-content: space-between; align-items: center;
+    .section-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 14px 2px 8px;
     }
+    .section-head h2 {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted);
+    }
+    .section-head span { font-size: 11px; color: var(--muted); }
+
     .coach-strip {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity;
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px;
+      scrollbar-width: none;
     }
+    .coach-strip::-webkit-scrollbar { display: none; }
     .rec-card {
-      min-width: 158px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 10px; padding: 9px; cursor: pointer; scroll-snap-align: start; flex-shrink: 0;
+      min-width: 152px; max-width: 168px; flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px; cursor: pointer;
     }
-    .rec-card:active { transform: scale(0.98); }
-    .rec-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
-    .rec-name { font-size: 13px; font-weight: 800; }
-    .rec-badge { font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px; text-transform: uppercase; }
-    .rec-badge.COUNTER { background: rgba(251,113,133,0.2); color: var(--red); }
-    .rec-badge.SYNERGY { background: rgba(52,211,153,0.2); color: var(--green); }
-    .rec-badge.DENY { background: rgba(167,139,250,0.22); color: var(--purple); }
-    .rec-badge.PRIO, .rec-badge.BAN { background: rgba(250,204,21,0.2); color: var(--gold); }
-    .rec-reason { font-size: 10px; color: var(--muted); line-height: 1.3; }
-    .rec-meta { font-size: 10px; margin-top: 5px; color: var(--blue); font-weight: 700; }
+    .rec-card:active { transform: scale(0.97); }
+    .rec-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .rec-hero { font-size: 13px; font-weight: 800; }
+    .badge {
+      font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .badge.COUNTER { background: rgba(251,113,133,0.2); color: var(--red); }
+    .badge.SYNERGY { background: rgba(52,211,153,0.2); color: var(--green); }
+    .badge.DENY { background: rgba(167,139,250,0.22); color: var(--purple); }
+    .badge.PRIO, .badge.BAN { background: rgba(250,204,21,0.18); color: var(--gold); }
+    .rec-why { font-size: 10px; color: var(--muted); line-height: 1.3; min-height: 26px; }
+    .rec-stat { font-size: 10px; font-weight: 700; color: var(--blue); margin-top: 6px; }
 
     /* Hero Pool */
-    .filters { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
-    .filters input { flex: 1; min-width: 140px; }
+    .pool-controls {
+      display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;
+    }
+    .search-row { display: flex; gap: 8px; }
+    .search-row input { flex: 1; background: var(--surface); padding: 9px 12px; font-size: 13px; }
+    .lane-pills {
+      display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    }
+    .lane-pills::-webkit-scrollbar { display: none; }
+    .lane-pill {
+      flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 11px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .lane-pill.active {
+      background: var(--blue-soft); border-color: var(--blue); color: var(--blue);
+    }
+
     .hero-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px;
     }
-    .hero-tile {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
-      padding: 8px 6px; text-align: center; cursor: pointer;
+    .hero-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 7px; text-align: center; cursor: pointer;
     }
-    .hero-tile.used { opacity: 0.3; pointer-events: none; }
-    .hero-tile .h-name { font-size: 12px; font-weight: 700; }
-    .hero-tile .h-role { font-size: 9px; color: var(--muted); margin-top: 2px; }
-    .hero-tile .h-tier { font-size: 9px; font-weight: 800; color: var(--gold); margin-top: 3px; }
+    .hero-card:active { transform: scale(0.96); }
+    .hero-card.used { opacity: 0.28; pointer-events: none; }
+    .hc-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hc-meta { font-size: 9px; color: var(--muted); margin-top: 3px; }
+    .hc-tier { display: inline-block; margin-top: 4px; font-size: 9px; font-weight: 800; color: var(--gold); }
 
-    /* Cards for Analytics & Comps */
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; margin-bottom: 10px;
+    /* Panels */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 10px;
     }
-    .bar-row { margin-bottom: 8px; }
-    .bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
-    .bar-track { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; display: flex; }
-    .bar-blue { background: var(--blue); height: 100%; }
-    .bar-red { background: var(--red); height: 100%; margin-left: auto; }
-    .comp-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--panel-2); }
-    .comp-item.pinned { border-color: var(--gold); }
+    .list-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 12px; margin-bottom: 8px;
+    }
+    .list-item.pinned { border-color: var(--gold); }
+    .bar-row { margin-bottom: 12px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 5px; }
+    .bar-track { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; display: flex; }
+    .bar-b { background: var(--blue); height: 100%; transition: width 0.25s; }
+    .bar-r { background: var(--red); height: 100%; margin-left: auto; transition: width 0.25s; }
 
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
+    .role-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .rchip { font-size: 10px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .rchip.ok { border-color: rgba(52,211,153,0.45); color: var(--green); background: rgba(52,211,153,0.1); }
 
-    /* Bottom Mobile Nav */
-    nav.bottom-nav {
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
-      background: rgba(16, 24, 40, 0.96); backdrop-filter: blur(8px);
+      background: rgba(15, 22, 38, 0.96); backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: grid; grid-template-columns: repeat(4, 1fr);
     }
-    nav.bottom-nav button {
-      border: none; border-radius: 0; background: transparent; color: var(--muted);
-      padding: 12px 4px; font-size: 11px; font-weight: 700;
+    .bottom-nav button {
+      border: none; border-radius: 0; background: transparent;
+      color: var(--muted); padding: 12px 4px; font-size: 11px; font-weight: 700;
     }
-    nav.bottom-nav button.active { color: var(--blue); border-top: 2px solid var(--blue); }
+    .bottom-nav button.active {
+      color: var(--blue); box-shadow: inset 0 2px 0 var(--blue);
+    }
+
+    @media (min-width: 720px) {
+      body { padding-bottom: 24px; }
+      .bottom-nav {
+        position: static; max-width: 980px; margin: 12px auto 0;
+        border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">⚔️ MLBB <span>DRAFT COACH</span></div>
-    <div class="header-actions">
+  <header class="topbar">
+    <div class="brand">
+      <span id="statusDot" class="brand-dot"></span>
+      <div>
+        MLBB Draft Coach
+        <small id="statusText">134 heroes • Built-in meta</small>
+      </div>
+    </div>
+    <div class="top-controls">
       <select id="modeSelect" onchange="changeMode(this.value)">
         <option value="mpl">MPL (10 Ban)</option>
         <option value="ranked">Ranked (6 Ban)</option>
       </select>
-      <button onclick="resetDraft()" class="danger">Reset</button>
+      <button class="btn-ghost" onclick="syncLiveMeta(true)" title="Refresh live stats">Sync</button>
+      <button class="btn-red" onclick="resetDraft()">Reset</button>
     </div>
   </header>
-
-  <div class="status-bar">
-    <span><span id="statusDot" class="dot"></span><span id="statusText">Using bundled meta snapshot</span></span>
-    <button onclick="syncLiveMeta(true)" style="padding:3px 8px;font-size:10px;">Sync Live</button>
-  </div>
-
-  <div class="container">
-    <!-- DRAFT TAB -->
-    <div id="tab-draft" class="tab-panel active">
-      <div class="ban-bar">
-        <div id="blueBans" class="bans blue"></div>
-        <div id="turnBadge" class="turn-badge">BLUE BAN</div>
-        <div id="redBans" class="bans red"></div>
-      </div>
-
-      <div class="board">
-        <div class="team-col">
-          <div class="team-head blue"><span>BLUE TEAM</span><span id="blueCount">0/5</span></div>
-          <div id="bluePicks"></div>
-        </div>
-        <div class="team-col">
-          <div class="team-head red"><span id="redCount">0/5</span><span>RED TEAM</span></div>
-          <div id="redPicks"></div>
-        </div>
-      </div>
-
-      <div class="section-title">
-        <span>Coach Picks (Tap to Lock)</span>
-        <button onclick="toggleMySide()" id="mySideBtn" style="padding:3px 8px;font-size:10px;">My Side: Blue</button>
-      </div>
-      <div id="coachStrip" class="coach-strip"></div>
-
-      <div class="section-title"><span>Hero Pool (Tap Slot to Clear)</span></div>
-      <div class="filters">
-        <input id="searchInput" type="search" placeholder="Search hero..." oninput="renderPool()" />
-        <select id="roleFilter" onchange="renderPool()">
-          <option value="ALL">All Roles</option>
-          <option value="EXP">EXP</option>
-          <option value="Jungle">Jungle</option>
-          <option value="Mid">Mid</option>
-          <option value="Gold">Gold</option>
-          <option value="Roam">Roam</option>
-        </select>
-      </div>
-      <div id="heroGrid" class="hero-grid"></div>
-    </div>
-
-    <!-- COACH TAB -->
-    <div id="tab-coach" class="tab-panel">
-      <div class="card">
-        <div class="section-title" style="margin-top:0;"><span>Detailed Turn Breakdown</span></div>
-        <div id="coachDetail"></div>
-      </div>
-    </div>
-
-    <!-- ANALYTICS TAB -->
-    <div id="tab-analytics" class="tab-panel">
-      <div class="card">
-        <div class="section-title" style="margin-top:0;"><span>Team Comparison</span></div>
-        <div id="analyticsPanel"></div>
-      </div>
-    </div>
-
-    <!-- COMPS TAB -->
-    <div id="tab-comps" class="tab-panel">
-      <div class="card">
-        <div class="section-title" style="margin-top:0;"><span>Proven Comps (Pin to Guide Coach)</span></div>
-        <div id="compsList"></div>
-      </div>
-    </div>
-  </div>
 
   <nav class="bottom-nav">
     <button class="active" onclick="switchTab('draft', this)">Draft</button>
@@ -263,51 +274,98 @@
     <button onclick="switchTab('comps', this)">Comps</button>
   </nav>
 
+  <main class="app">
+    <!-- DRAFT -->
+    <section id="tab-draft" class="tab-view active">
+      <div class="ban-card">
+        <div class="turn-header">
+          <div id="turnPill" class="turn-pill blue">BLUE BAN 1</div>
+          <div class="side-toggle" onclick="toggleMySide()">My Team: <strong id="mySideLabel">Blue</strong> ⇄</div>
+        </div>
+        <div class="ban-row">
+          <div id="blueBans" class="ban-group"></div>
+          <div class="ban-vs">VS</div>
+          <div id="redBans" class="ban-group"></div>
+        </div>
+      </div>
+
+      <div class="draft-board">
+        <div class="team-col">
+          <div class="team-title blue"><span>BLUE TEAM</span><span id="blueCount">0/5</span></div>
+          <div id="bluePicks"></div>
+        </div>
+        <div class="team-col">
+          <div class="team-title red"><span id="redCount">0/5</span><span>RED TEAM</span></div>
+          <div id="redPicks"></div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>Recommended</h2>
+        <span id="recHint">Tap card to lock</span>
+      </div>
+      <div id="coachStrip" class="coach-strip"></div>
+
+      <div class="section-head">
+        <h2>All Heroes</h2>
+        <span id="poolCount">134 shown</span>
+      </div>
+      <div class="pool-controls">
+        <div class="search-row">
+          <input id="searchInput" type="search" placeholder="Search any of 134 heroes..." oninput="renderPool()" />
+        </div>
+        <div class="lane-pills" id="lanePills">
+          <button class="lane-pill active" onclick="setLane('ALL', this)">All</button>
+          <button class="lane-pill" onclick="setLane('EXP', this)">EXP</button>
+          <button class="lane-pill" onclick="setLane('Jungle', this)">Jungle</button>
+          <button class="lane-pill" onclick="setLane('Mid', this)">Mid</button>
+          <button class="lane-pill" onclick="setLane('Gold', this)">Gold</button>
+          <button class="lane-pill" onclick="setLane('Roam', this)">Roam</button>
+        </div>
+      </div>
+      <div id="heroGrid" class="hero-grid"></div>
+    </section>
+
+    <!-- COACH -->
+    <section id="tab-coach" class="tab-view">
+      <div class="panel">
+        <div class="section-head" style="margin-top:0;">
+          <h2>Turn-by-Turn Coach Breakdown</h2>
+          <span id="coachTurnLabel"></span>
+        </div>
+        <div id="coachDetail"></div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section id="tab-analytics" class="tab-view">
+      <div class="panel">
+        <div class="section-head" style="margin-top:0;"><h2>Team Balance</h2><span>Blue vs Red</span></div>
+        <div id="analyticsBars"></div>
+      </div>
+      <div class="panel">
+        <div class="section-head" style="margin-top:0;"><h2>Lane Coverage</h2></div>
+        <div id="laneCoverage"></div>
+      </div>
+    </section>
+
+    <!-- COMPS -->
+    <section id="tab-comps" class="tab-view">
+      <div class="panel">
+        <div class="section-head" style="margin-top:0;"><h2>Proven Comps</h2><span>Pin to boost Coach</span></div>
+        <div id="compsList"></div>
+      </div>
+    </section>
+  </main>
+
   <script>
-    const HEROES = [
-      { name: 'Fanny', role: 'Jungle', dmg: 'Phys', tier: 'S+', wr: 0.51, prio: 95, banScore: 96, cc: 2, tank: 2, mob: 10, burst: 9, counters: ['Khufra','Minsitthar','Franco'], synergies: ['Estes','Angela','Mathilda'] },
-      { name: 'Ling', role: 'Jungle', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 88, banScore: 84, cc: 2, tank: 2, mob: 10, burst: 8, counters: ['Khufra','Kaja','Minsitthar'], synergies: ['Angela','Mathilda','Floryn'] },
-      { name: 'Hayabusa', role: 'Jungle', dmg: 'Phys', tier: 'S+', wr: 0.53, prio: 92, banScore: 90, cc: 2, tank: 2, mob: 9, burst: 9, counters: ['Kaja','Franco','Saber'], synergies: ['Mathilda','Novaria','Tigreal'] },
-      { name: 'Suyou', role: 'Jungle', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 89, banScore: 85, cc: 5, tank: 5, mob: 8, burst: 8, counters: ['Phoveus','Khufra'], synergies: ['Mathilda','Angela'] },
-      { name: 'Julian', role: 'Jungle', dmg: 'Mag', tier: 'S', wr: 0.52, prio: 84, banScore: 76, cc: 6, tank: 4, mob: 7, burst: 8, counters: ['Radiant','Baxia','Khufra'], synergies: ['Tigreal','Ruby'] },
-      { name: 'Baxia', role: 'Jungle', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 74, banScore: 60, cc: 5, tank: 9, mob: 7, burst: 3, counters: ['Karrie','Lunox'], synergies: ['Novaria','Harith'] },
-      { name: 'Fredrinn', role: 'Jungle', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 72, banScore: 55, cc: 8, tank: 10, mob: 4, burst: 4, counters: ['Karrie','Valir','Lunox'], synergies: ['Angela','Estes','Pharsa'] },
-      { name: 'Zhuxin', role: 'Mid', dmg: 'Mag', tier: 'S+', wr: 0.54, prio: 94, banScore: 95, cc: 9, tank: 3, mob: 5, burst: 6, counters: ['Hayabusa','Fanny','Helcurt'], synergies: ['Tigreal','Hylos','Terizla'] },
-      { name: 'Novaria', role: 'Mid', dmg: 'Mag', tier: 'S', wr: 0.50, prio: 83, banScore: 75, cc: 3, tank: 2, mob: 7, burst: 8, counters: ['Ling','Fanny'], synergies: ['Beatrix','Hayabusa'] },
-      { name: 'Vexana', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 78, banScore: 62, cc: 8, tank: 3, mob: 3, burst: 8, counters: ['Ling','Hayabusa'], synergies: ['Tigreal','Hylos','Terizla'] },
-      { name: 'Pharsa', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 76, banScore: 58, cc: 4, tank: 2, mob: 7, burst: 9, counters: ['Kadita','Chou'], synergies: ['Fredrinn','Tigreal'] },
-      { name: 'Valentina', role: 'Mid', dmg: 'Mag', tier: 'S', wr: 0.50, prio: 85, banScore: 78, cc: 6, tank: 4, mob: 8, burst: 7, counters: ['Yve'], synergies: ['Mathilda','Harith'] },
-      { name: 'Harith', role: 'Gold', dmg: 'Mag', tier: 'S+', wr: 0.54, prio: 91, banScore: 88, cc: 2, tank: 4, mob: 9, burst: 7, counters: ['Minsitthar','Khufra','Phoveus'], synergies: ['Mathilda','Angela','Hylos'] },
-      { name: 'Claude', role: 'Gold', dmg: 'Phys', tier: 'S', wr: 0.51, prio: 84, banScore: 72, cc: 1, tank: 2, mob: 9, burst: 6, counters: ['Belerick','Irithel','Franco'], synergies: ['Mathilda','Hylos','Tigreal'] },
-      { name: 'Karrie', role: 'Gold', dmg: 'True', tier: 'A', wr: 0.51, prio: 77, banScore: 64, cc: 2, tank: 3, mob: 6, burst: 6, counters: ['Pharsa','Claude'], synergies: ['Estes','Tigreal'] },
-      { name: 'Beatrix', role: 'Gold', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 76, banScore: 54, cc: 1, tank: 2, mob: 6, burst: 9, counters: ['Hayabusa','Natalia'], synergies: ['Novaria','Hylos'] },
-      { name: 'Moskov', role: 'Gold', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 82, banScore: 74, cc: 6, tank: 2, mob: 8, burst: 7, counters: ['Belerick','Khufra'], synergies: ['Tigreal','Ruby'] },
-      { name: 'Granger', role: 'Gold', dmg: 'Phys', tier: 'S+', wr: 0.53, prio: 90, banScore: 86, cc: 1, tank: 2, mob: 8, burst: 9, counters: ['Ling','Fanny','Belerick'], synergies: ['Mathilda','Hylos'] },
-      { name: 'Hylos', role: 'Roam', dmg: 'Mag', tier: 'S+', wr: 0.55, prio: 92, banScore: 89, cc: 7, tank: 10, mob: 5, burst: 3, counters: ['Karrie','Valir','Lunox'], synergies: ['Zhuxin','Harith','Granger'] },
-      { name: 'Mathilda', role: 'Roam', dmg: 'Mag', tier: 'S+', wr: 0.53, prio: 93, banScore: 88, cc: 4, tank: 6, mob: 10, burst: 5, counters: ['Minsitthar','Khufra'], synergies: ['Harith','Hayabusa','Suyou','Ling'] },
-      { name: 'Tigreal', role: 'Roam', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 82, banScore: 74, cc: 10, tank: 9, mob: 4, burst: 2, counters: ['Diggie','Valir'], synergies: ['Zhuxin','Vexana','Pharsa'] },
-      { name: 'Khufra', role: 'Roam', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 81, banScore: 70, cc: 9, tank: 9, mob: 6, burst: 3, counters: ['Diggie','Valir'], synergies: ['Pharsa','Claude'] },
-      { name: 'Angela', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 78, banScore: 68, cc: 5, tank: 3, mob: 6, burst: 3, counters: ['Baxia','Esmeralda'], synergies: ['Ling','Fanny','Harith','Fredrinn'] },
-      { name: 'Diggie', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.54, prio: 79, banScore: 76, cc: 5, tank: 3, mob: 4, burst: 5, counters: ['Helcurt','Natalia'], synergies: ['Claude','Granger'] },
-      { name: 'Estes', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.53, prio: 76, banScore: 74, cc: 2, tank: 4, mob: 2, burst: 1, counters: ['Baxia','Luo Yi'], synergies: ['Fredrinn','Karrie','Terizla'] },
-      { name: 'Terizla', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 86, banScore: 72, cc: 9, tank: 9, mob: 3, burst: 6, counters: ['Valir','X.Borg','Cici'], synergies: ['Zhuxin','Vexana','Estes'] },
-      { name: 'Arlott', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 84, banScore: 75, cc: 8, tank: 7, mob: 8, burst: 7, counters: ['Minsitthar','Phoveus'], synergies: ['Tigreal','Ruby','Mathilda'] },
-      { name: 'Phoveus', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 85, banScore: 79, cc: 5, tank: 8, mob: 7, burst: 6, counters: ['Esmeralda','Karrie'], synergies: ['Mathilda','Harith'] },
-      { name: 'Ruby', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 83, banScore: 70, cc: 9, tank: 8, mob: 6, burst: 4, counters: ['Baxia','Phoveus'], synergies: ['Vexana','Claude','Julian'] },
-      { name: 'Edith', role: 'EXP', dmg: 'Hybrid', tier: 'A', wr: 0.52, prio: 78, banScore: 60, cc: 8, tank: 9, mob: 4, burst: 7, counters: ['Karrie','Valir'], synergies: ['Angela','Novaria'] },
-      { name: 'Cici', role: 'EXP', dmg: 'Phys', tier: 'A', wr: 0.51, prio: 76, banScore: 52, cc: 3, tank: 6, mob: 8, burst: 5, counters: ['Hayabusa','Phoveus'], synergies: ['Hylos','Zhuxin'] },
-      { name: 'Minsitthar', role: 'EXP', dmg: 'Phys', tier: 'A', wr: 0.52, prio: 74, banScore: 58, cc: 8, tank: 7, mob: 4, burst: 5, counters: ['Terizla','Pharsa'], synergies: ['Zhuxin','Claude'] },
-      { name: 'Kaja', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.50, prio: 72, banScore: 55, cc: 8, tank: 6, mob: 6, burst: 5, counters: ['Diggie'], synergies: ['Hayabusa','Novaria'] },
-      { name: 'Franco', role: 'Roam', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 73, banScore: 52, cc: 9, tank: 7, mob: 3, burst: 3, counters: ['Diggie','Hylos'], synergies: ['Novaria','Beatrix'] },
-      { name: 'Valir', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 74, banScore: 56, cc: 8, tank: 3, mob: 3, burst: 6, counters: ['Fanny','Ling'], synergies: ['Claude','Granger'] },
-      { name: 'Lunox', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 76, banScore: 60, cc: 2, tank: 3, mob: 6, burst: 9, counters: ['Hayabusa','Franco'], synergies: ['Tigreal','Ruby'] },
-      { name: 'Belerick', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.54, prio: 77, banScore: 66, cc: 8, tank: 10, mob: 3, burst: 3, counters: ['Karrie','Valir'], synergies: ['Zhuxin','Vexana'] }
-    ];
+    const HEROES = [{"name": "Fanny", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 86, "banScore": 84, "cc": 2, "tank": 2, "mob": 10, "burst": 9, "counters": ["Khufra", "Minsitthar", "Franco", "Kaja"], "synergies": ["Angela", "Mathilda", "Estes"]}, {"name": "Ling", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 82, "banScore": 74, "cc": 2, "tank": 2, "mob": 10, "burst": 8, "counters": ["Khufra", "Kaja", "Minsitthar", "Saber"], "synergies": ["Angela", "Mathilda", "Floryn"]}, {"name": "Hayabusa", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 91, "banScore": 88, "cc": 2, "tank": 2, "mob": 9, "burst": 9, "counters": ["Kaja", "Franco", "Saber", "Khufra"], "synergies": ["Mathilda", "Novaria", "Tigreal"]}, {"name": "Suyou", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 90, "banScore": 85, "cc": 5, "tank": 5, "mob": 8, "burst": 8, "counters": ["Phoveus", "Khufra", "Minsitthar"], "synergies": ["Mathilda", "Angela", "Floryn"]}, {"name": "Julian", "role": "Jungle", "sec": "Fighter", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 86, "banScore": 78, "cc": 6, "tank": 4, "mob": 7, "burst": 8, "counters": ["Baxia", "Khufra", "Minsitthar"], "synergies": ["Tigreal", "Ruby", "Mathilda"]}, {"name": "Joy", "role": "Jungle", "sec": "Assassin", "dmg": "Mag", "tier": "S", "wr": 0.52, "prio": 85, "banScore": 76, "cc": 3, "tank": 4, "mob": 10, "burst": 8, "counters": ["Minsitthar", "Phoveus", "Khufra"], "synergies": ["Mathilda", "Angela"]}, {"name": "Hirara", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "SS", "wr": 0.54, "prio": 95, "banScore": 92, "cc": 4, "tank": 3, "mob": 9, "burst": 9, "counters": ["Khufra", "Kaja", "Minsitthar"], "synergies": ["Mathilda", "Marcel", "Floryn"]}, {"name": "Nolan", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "A", "wr": 0.49, "prio": 76, "banScore": 62, "cc": 2, "tank": 2, "mob": 9, "burst": 9, "counters": ["Khufra", "Minsitthar", "Saber"], "synergies": ["Mathilda", "Angela"]}, {"name": "Lancelot", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 82, "banScore": 68, "cc": 2, "tank": 3, "mob": 9, "burst": 8, "counters": ["Khufra", "Kaja", "Minsitthar"], "synergies": ["Angela", "Mathilda"]}, {"name": "Aamon", "role": "Jungle", "sec": "Assassin", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 80, "banScore": 65, "cc": 2, "tank": 2, "mob": 7, "burst": 9, "counters": ["Baxia", "Kaja", "Khufra"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Gusion", "role": "Jungle", "sec": "Assassin", "dmg": "Mag", "tier": "B", "wr": 0.49, "prio": 70, "banScore": 48, "cc": 2, "tank": 2, "mob": 8, "burst": 9, "counters": ["Khufra", "Kaja", "Minsitthar"], "synergies": ["Tigreal", "Angela"]}, {"name": "Helcurt", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 83, "banScore": 74, "cc": 6, "tank": 2, "mob": 8, "burst": 9, "counters": ["Khufra", "Kaja", "Hylos"], "synergies": ["Mathilda", "Novaria"]}, {"name": "Saber", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "A", "wr": 0.5, "prio": 74, "banScore": 60, "cc": 8, "tank": 2, "mob": 7, "burst": 9, "counters": ["Diggie", "Hylos", "Belerick"], "synergies": ["Novaria", "Beatrix"]}, {"name": "Karina", "role": "Jungle", "sec": "Assassin", "dmg": "True", "tier": "A", "wr": 0.51, "prio": 75, "banScore": 58, "cc": 2, "tank": 3, "mob": 8, "burst": 9, "counters": ["Kaja", "Khufra", "Valir"], "synergies": ["Angela", "Mathilda"]}, {"name": "Natalia", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "A", "wr": 0.53, "prio": 74, "banScore": 58, "cc": 4, "tank": 2, "mob": 8, "burst": 8, "counters": ["Hylos", "Kaja", "Rafaela"], "synergies": ["Novaria", "Granger"]}, {"name": "Hanzo", "role": "Jungle", "sec": "Assassin", "dmg": "Phys", "tier": "B", "wr": 0.49, "prio": 68, "banScore": 46, "cc": 3, "tank": 2, "mob": 8, "burst": 8, "counters": ["Fanny", "Ling", "Hayabusa"], "synergies": ["Diggie", "Estes"]}, {"name": "Harley", "role": "Jungle", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 74, "banScore": 54, "cc": 1, "tank": 2, "mob": 8, "burst": 9, "counters": ["Khufra", "Kaja", "Lolita"], "synergies": ["Tigreal", "Angela"]}, {"name": "Yi Sun-shin", "role": "Jungle", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 78, "banScore": 56, "cc": 2, "tank": 2, "mob": 7, "burst": 7, "counters": ["Hayabusa", "Fanny", "Helcurt"], "synergies": ["Mathilda", "Hylos"]}, {"name": "Alucard", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 66, "banScore": 40, "cc": 2, "tank": 5, "mob": 7, "burst": 8, "counters": ["Baxia", "Khufra", "Minsitthar"], "synergies": ["Angela", "Estes"]}, {"name": "Fredrinn", "role": "Jungle", "sec": "Tank", "dmg": "Phys", "tier": "S", "wr": 0.51, "prio": 82, "banScore": 66, "cc": 8, "tank": 10, "mob": 4, "burst": 4, "counters": ["Karrie", "Valir", "Lunox"], "synergies": ["Angela", "Estes", "Pharsa"]}, {"name": "Baxia", "role": "Jungle", "sec": "Tank", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 58, "cc": 5, "tank": 9, "mob": 7, "burst": 3, "counters": ["Karrie", "Lunox", "Valir"], "synergies": ["Novaria", "Harith"]}, {"name": "Barats", "role": "Jungle", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 74, "banScore": 56, "cc": 8, "tank": 9, "mob": 4, "burst": 5, "counters": ["Karrie", "Lunox", "Valir"], "synergies": ["Angela", "Estes"]}, {"name": "Akai", "role": "Jungle", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 58, "cc": 9, "tank": 9, "mob": 6, "burst": 3, "counters": ["Diggie", "Valir"], "synergies": ["Pharsa", "Vexana"]}, {"name": "Alpha", "role": "Jungle", "sec": "Fighter", "dmg": "True", "tier": "B", "wr": 0.51, "prio": 74, "banScore": 54, "cc": 7, "tank": 7, "mob": 5, "burst": 6, "counters": ["Valir", "Baxia", "Cici"], "synergies": ["Angela", "Estes"]}, {"name": "Aulus", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 72, "banScore": 48, "cc": 3, "tank": 6, "mob": 6, "burst": 7, "counters": ["Valir", "Khufra", "Belerick"], "synergies": ["Angela", "Floryn"]}, {"name": "Roger", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 58, "cc": 2, "tank": 5, "mob": 7, "burst": 8, "counters": ["Khufra", "Minsitthar", "Belerick"], "synergies": ["Angela", "Mathilda"]}, {"name": "Bane", "role": "Jungle", "sec": "Fighter", "dmg": "Hybrid", "tier": "B", "wr": 0.5, "prio": 68, "banScore": 42, "cc": 6, "tank": 5, "mob": 4, "burst": 7, "counters": ["Valir", "Baxia"], "synergies": ["Tigreal", "Estes"]}, {"name": "Leomord", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 68, "banScore": 44, "cc": 5, "tank": 6, "mob": 7, "burst": 7, "counters": ["Khufra", "Minsitthar", "Valir"], "synergies": ["Angela", "Estes"]}, {"name": "Martis", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.49, "prio": 68, "banScore": 48, "cc": 6, "tank": 6, "mob": 6, "burst": 7, "counters": ["Phoveus", "Khufra", "Valir"], "synergies": ["Angela", "Estes"]}, {"name": "Balmond", "role": "Jungle", "sec": "Fighter", "dmg": "True", "tier": "B", "wr": 0.49, "prio": 64, "banScore": 38, "cc": 3, "tank": 7, "mob": 5, "burst": 5, "counters": ["Valir", "Karrie", "X.Borg"], "synergies": ["Estes", "Angela"]}, {"name": "Yin", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 74, "banScore": 60, "cc": 7, "tank": 5, "mob": 7, "burst": 8, "counters": ["Valir", "Kaja", "Diggie"], "synergies": ["Angela", "Novaria"]}, {"name": "Lukas", "role": "Jungle", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 86, "banScore": 78, "cc": 7, "tank": 8, "mob": 7, "burst": 7, "counters": ["Baxia", "Valir", "Karrie"], "synergies": ["Angela", "Mathilda"]}, {"name": "Terizla", "role": "EXP", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 82, "banScore": 62, "cc": 9, "tank": 9, "mob": 3, "burst": 6, "counters": ["Valir", "X.Borg", "Cici"], "synergies": ["Zhuxin", "Vexana", "Estes"]}, {"name": "Arlott", "role": "EXP", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 85, "banScore": 74, "cc": 8, "tank": 7, "mob": 8, "burst": 7, "counters": ["Minsitthar", "Phoveus", "Khufra"], "synergies": ["Tigreal", "Ruby", "Mathilda"]}, {"name": "Phoveus", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 86, "banScore": 78, "cc": 5, "tank": 8, "mob": 7, "burst": 6, "counters": ["Esmeralda", "Karrie", "Valir"], "synergies": ["Mathilda", "Harith"]}, {"name": "Ruby", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 83, "banScore": 68, "cc": 9, "tank": 8, "mob": 6, "burst": 4, "counters": ["Baxia", "Phoveus", "Valir"], "synergies": ["Vexana", "Claude", "Julian"]}, {"name": "Sora", "role": "EXP", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 89, "banScore": 82, "cc": 6, "tank": 6, "mob": 9, "burst": 8, "counters": ["Minsitthar", "Khufra", "Phoveus"], "synergies": ["Mathilda", "Marcel"]}, {"name": "Cici", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 83, "banScore": 64, "cc": 3, "tank": 6, "mob": 8, "burst": 5, "counters": ["Hayabusa", "Phoveus", "Sabre"], "synergies": ["Hylos", "Zhuxin"]}, {"name": "X.Borg", "role": "EXP", "sec": "Fighter", "dmg": "True", "tier": "S", "wr": 0.52, "prio": 81, "banScore": 64, "cc": 3, "tank": 7, "mob": 5, "burst": 6, "counters": ["Kimmy", "Baxia", "Valir"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Edith", "role": "EXP", "sec": "Tank", "dmg": "Hybrid", "tier": "S", "wr": 0.52, "prio": 82, "banScore": 64, "cc": 8, "tank": 9, "mob": 4, "burst": 7, "counters": ["Karrie", "Valir", "Lunox"], "synergies": ["Angela", "Novaria"]}, {"name": "Yu Zhong", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 79, "banScore": 60, "cc": 7, "tank": 8, "mob": 6, "burst": 6, "counters": ["Baxia", "Cici", "Karrie"], "synergies": ["Luo Yi", "Pharsa"]}, {"name": "Lapu-Lapu", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 54, "cc": 6, "tank": 8, "mob": 6, "burst": 6, "counters": ["Esmeralda", "Cici", "Valir"], "synergies": ["Estes", "Floryn"]}, {"name": "Benedetta", "role": "EXP", "sec": "Assassin", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 84, "banScore": 70, "cc": 5, "tank": 5, "mob": 9, "burst": 7, "counters": ["Minsitthar", "Phoveus", "Khufra"], "synergies": ["Mathilda", "Novaria"]}, {"name": "Paquito", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 81, "banScore": 62, "cc": 6, "tank": 6, "mob": 8, "burst": 8, "counters": ["Phoveus", "Khufra", "Minsitthar"], "synergies": ["Mathilda", "Angela"]}, {"name": "Chou", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.51, "prio": 80, "banScore": 62, "cc": 9, "tank": 6, "mob": 8, "burst": 7, "counters": ["Diggie", "Phoveus", "Minsitthar"], "synergies": ["Novaria", "Beatrix"]}, {"name": "Khaleed", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 78, "banScore": 56, "cc": 6, "tank": 7, "mob": 7, "burst": 6, "counters": ["Baxia", "Khufra", "Valir"], "synergies": ["Novaria", "Pharsa"]}, {"name": "Badang", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 70, "banScore": 48, "cc": 8, "tank": 5, "mob": 5, "burst": 7, "counters": ["Diggie", "Valir", "Khufra"], "synergies": ["Tigreal", "Novaria"]}, {"name": "Minsitthar", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 76, "banScore": 60, "cc": 8, "tank": 7, "mob": 4, "burst": 5, "counters": ["Terizla", "Pharsa", "Valir"], "synergies": ["Zhuxin", "Claude"]}, {"name": "Thamuz", "role": "EXP", "sec": "Fighter", "dmg": "True", "tier": "B", "wr": 0.51, "prio": 72, "banScore": 48, "cc": 3, "tank": 8, "mob": 5, "burst": 5, "counters": ["Baxia", "Valir", "Karrie"], "synergies": ["Angela", "Estes"]}, {"name": "Dyrroth", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.49, "prio": 68, "banScore": 44, "cc": 3, "tank": 5, "mob": 6, "burst": 8, "counters": ["Valir", "Phoveus", "Khufra"], "synergies": ["Angela", "Tigreal"]}, {"name": "Guinevere", "role": "EXP", "sec": "Fighter", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 56, "cc": 8, "tank": 4, "mob": 7, "burst": 8, "counters": ["Diggie", "Wanwan", "Khufra"], "synergies": ["Tigreal", "Atlas"]}, {"name": "Jawhead", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 75, "banScore": 52, "cc": 8, "tank": 6, "mob": 6, "burst": 7, "counters": ["Diggie", "Valir"], "synergies": ["Novaria", "Granger"]}, {"name": "Gloo", "role": "EXP", "sec": "Tank", "dmg": "Mag", "tier": "S", "wr": 0.54, "prio": 83, "banScore": 72, "cc": 7, "tank": 10, "mob": 5, "burst": 4, "counters": ["Faramis", "Vexana", "Valir"], "synergies": ["Angela", "Floryn"]}, {"name": "Uranus", "role": "EXP", "sec": "Tank", "dmg": "Mag", "tier": "A", "wr": 0.53, "prio": 76, "banScore": 52, "cc": 2, "tank": 10, "mob": 6, "burst": 3, "counters": ["Baxia", "Esmeralda", "Karrie"], "synergies": ["Floryn", "Estes"]}, {"name": "Esmeralda", "role": "EXP", "sec": "Mage", "dmg": "Hybrid", "tier": "S", "wr": 0.52, "prio": 81, "banScore": 64, "cc": 2, "tank": 8, "mob": 7, "burst": 5, "counters": ["Baxia", "Dyrroth", "Karrie"], "synergies": ["Angela", "Mathilda"]}, {"name": "Hilda", "role": "EXP", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 76, "banScore": 58, "cc": 5, "tank": 8, "mob": 7, "burst": 6, "counters": ["Valir", "Karrie", "Baxia"], "synergies": ["Novaria", "Granger"]}, {"name": "Masha", "role": "EXP", "sec": "Tank", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 70, "banScore": 44, "cc": 4, "tank": 8, "mob": 7, "burst": 7, "counters": ["Baxia", "Karrie", "Valir"], "synergies": ["Angela", "Estes"]}, {"name": "Freya", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.54, "prio": 85, "banScore": 76, "cc": 6, "tank": 7, "mob": 6, "burst": 8, "counters": ["Baxia", "Minsitthar", "Phoveus"], "synergies": ["Angela", "Diggie"]}, {"name": "Argus", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "A", "wr": 0.56, "prio": 76, "banScore": 54, "cc": 4, "tank": 4, "mob": 7, "burst": 8, "counters": ["Kaja", "Franco", "Valir"], "synergies": ["Angela", "Floryn"]}, {"name": "Sun", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 78, "banScore": 66, "cc": 2, "tank": 5, "mob": 7, "burst": 7, "counters": ["X.Borg", "Terizla", "Ruby"], "synergies": ["Angela", "Estes"]}, {"name": "Silvanna", "role": "EXP", "sec": "Fighter", "dmg": "Mag", "tier": "B", "wr": 0.49, "prio": 66, "banScore": 38, "cc": 7, "tank": 5, "mob": 5, "burst": 7, "counters": ["Diggie", "Valir"], "synergies": ["Tigreal", "Pharsa"]}, {"name": "Aldous", "role": "EXP", "sec": "Fighter", "dmg": "Phys", "tier": "B", "wr": 0.49, "prio": 62, "banScore": 36, "cc": 4, "tank": 6, "mob": 6, "burst": 9, "counters": ["Kaja", "Franco", "Melissa"], "synergies": ["Angela", "Floryn"]}, {"name": "Zilong", "role": "EXP", "sec": "Assassin", "dmg": "Phys", "tier": "B", "wr": 0.48, "prio": 58, "banScore": 30, "cc": 3, "tank": 2, "mob": 8, "burst": 8, "counters": ["Belerick", "Khufra", "Kaja"], "synergies": ["Angela", "Rafaela"]}, {"name": "Alice", "role": "EXP", "sec": "Tank", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 82, "banScore": 68, "cc": 5, "tank": 8, "mob": 7, "burst": 6, "counters": ["Baxia", "Karrie", "Dyrroth"], "synergies": ["Estes", "Floryn"]}, {"name": "Zhuxin", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S+", "wr": 0.54, "prio": 94, "banScore": 92, "cc": 9, "tank": 3, "mob": 5, "burst": 6, "counters": ["Hayabusa", "Fanny", "Helcurt"], "synergies": ["Tigreal", "Hylos", "Terizla"]}, {"name": "Zetian", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 88, "banScore": 80, "cc": 6, "tank": 3, "mob": 5, "burst": 8, "counters": ["Hayabusa", "Ling", "Helcurt"], "synergies": ["Hylos", "Tigreal"]}, {"name": "Dori", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.5, "prio": 86, "banScore": 78, "cc": 7, "tank": 3, "mob": 5, "burst": 7, "counters": ["Hayabusa", "Hirara", "Helcurt"], "synergies": ["Hylos", "Marcel"]}, {"name": "Novaria", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.5, "prio": 83, "banScore": 72, "cc": 3, "tank": 2, "mob": 7, "burst": 8, "counters": ["Ling", "Fanny", "Hayabusa"], "synergies": ["Beatrix", "Hayabusa", "Granger"]}, {"name": "Valentina", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.5, "prio": 85, "banScore": 76, "cc": 6, "tank": 4, "mob": 8, "burst": 7, "counters": ["Hayabusa", "Helcurt"], "synergies": ["Mathilda", "Harith"]}, {"name": "Xavier", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.54, "prio": 85, "banScore": 68, "cc": 7, "tank": 2, "mob": 3, "burst": 9, "counters": ["Hayabusa", "Ling", "Helcurt"], "synergies": ["Tigreal", "Hylos", "Terizla"]}, {"name": "Yve", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.52, "prio": 81, "banScore": 62, "cc": 6, "tank": 2, "mob": 3, "burst": 6, "counters": ["Hayabusa", "Fanny", "Helcurt"], "synergies": ["Hylos", "Tigreal"]}, {"name": "Luo Yi", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.52, "prio": 80, "banScore": 66, "cc": 8, "tank": 3, "mob": 4, "burst": 8, "counters": ["Helcurt", "Hayabusa"], "synergies": ["Tigreal", "Hylos", "Fredrinn"]}, {"name": "Pharsa", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 78, "banScore": 56, "cc": 4, "tank": 2, "mob": 7, "burst": 9, "counters": ["Kadita", "Chou", "Hayabusa"], "synergies": ["Fredrinn", "Tigreal"]}, {"name": "Vexana", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 77, "banScore": 58, "cc": 8, "tank": 3, "mob": 3, "burst": 8, "counters": ["Ling", "Hayabusa", "Helcurt"], "synergies": ["Tigreal", "Hylos", "Terizla"]}, {"name": "Kagura", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 52, "cc": 6, "tank": 3, "mob": 7, "burst": 8, "counters": ["Hayabusa", "Khufra"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Kadita", "role": "Mid", "sec": "Assassin", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 74, "banScore": 52, "cc": 7, "tank": 3, "mob": 7, "burst": 9, "counters": ["Kaja", "Diggie", "Khufra"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Lunox", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 56, "cc": 2, "tank": 3, "mob": 6, "burst": 9, "counters": ["Hayabusa", "Franco", "Kaja"], "synergies": ["Tigreal", "Ruby"]}, {"name": "Lylia", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 75, "banScore": 52, "cc": 4, "tank": 3, "mob": 6, "burst": 7, "counters": ["Hayabusa", "Kaja"], "synergies": ["Hylos", "Fredrinn"]}, {"name": "Cecilion", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 72, "banScore": 48, "cc": 5, "tank": 2, "mob": 3, "burst": 9, "counters": ["Hayabusa", "Ling", "Helcurt"], "synergies": ["Hylos", "Tigreal"]}, {"name": "Valir", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 75, "banScore": 56, "cc": 8, "tank": 3, "mob": 3, "burst": 6, "counters": ["Fanny", "Ling", "Hayabusa"], "synergies": ["Claude", "Granger"]}, {"name": "Chang'e", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 72, "banScore": 46, "cc": 2, "tank": 2, "mob": 6, "burst": 7, "counters": ["Lolita", "Hayabusa", "Ling"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Aurora", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 72, "banScore": 50, "cc": 9, "tank": 3, "mob": 3, "burst": 8, "counters": ["Diggie", "Helcurt"], "synergies": ["Tigreal", "Atlas"]}, {"name": "Faramis", "role": "Mid", "sec": "Support", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 77, "banScore": 62, "cc": 5, "tank": 4, "mob": 6, "burst": 6, "counters": ["Valentina", "Baxia"], "synergies": ["Gloo", "Fredrinn"]}, {"name": "Eudora", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "B", "wr": 0.5, "prio": 68, "banScore": 46, "cc": 7, "tank": 2, "mob": 2, "burst": 9, "counters": ["Diggie", "Hylos", "Belerick"], "synergies": ["Tigreal", "Novaria"]}, {"name": "Nana", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "B", "wr": 0.51, "prio": 68, "banScore": 48, "cc": 7, "tank": 2, "mob": 4, "burst": 7, "counters": ["Hayabusa", "Helcurt"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Vale", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "B", "wr": 0.5, "prio": 66, "banScore": 40, "cc": 7, "tank": 2, "mob": 4, "burst": 9, "counters": ["Hayabusa", "Ling"], "synergies": ["Tigreal", "Atlas"]}, {"name": "Zhask", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 74, "banScore": 58, "cc": 5, "tank": 3, "mob": 4, "burst": 8, "counters": ["Hayabusa", "Retribution"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Cyclops", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "B", "wr": 0.51, "prio": 66, "banScore": 38, "cc": 6, "tank": 3, "mob": 5, "burst": 7, "counters": ["Hayabusa", "Kaja"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Gord", "role": "Mid", "sec": "Mage", "dmg": "True", "tier": "B", "wr": 0.51, "prio": 62, "banScore": 32, "cc": 6, "tank": 2, "mob": 2, "burst": 8, "counters": ["Hayabusa", "Ling", "Fanny"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Odette", "role": "Mid", "sec": "Mage", "dmg": "Mag", "tier": "B", "wr": 0.5, "prio": 64, "banScore": 38, "cc": 6, "tank": 2, "mob": 3, "burst": 9, "counters": ["Khufra", "Franco", "Kaja"], "synergies": ["Johnson", "Tigreal"]}, {"name": "Obsidia", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S+", "wr": 0.53, "prio": 92, "banScore": 86, "cc": 2, "tank": 2, "mob": 7, "burst": 8, "counters": ["Hayabusa", "Fanny", "Belerick"], "synergies": ["Mathilda", "Marcel", "Hylos"]}, {"name": "Granger", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S+", "wr": 0.53, "prio": 90, "banScore": 84, "cc": 1, "tank": 2, "mob": 8, "burst": 9, "counters": ["Ling", "Fanny", "Belerick"], "synergies": ["Mathilda", "Hylos"]}, {"name": "Harith", "role": "Gold", "sec": "Mage", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 88, "banScore": 82, "cc": 2, "tank": 4, "mob": 9, "burst": 7, "counters": ["Minsitthar", "Khufra", "Phoveus"], "synergies": ["Mathilda", "Angela", "Hylos"]}, {"name": "Bruno", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S", "wr": 0.55, "prio": 86, "banScore": 70, "cc": 4, "tank": 2, "mob": 7, "burst": 8, "counters": ["Belerick", "Hayabusa", "Fanny"], "synergies": ["Mathilda", "Hylos"]}, {"name": "Beatrix", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S", "wr": 0.51, "prio": 82, "banScore": 58, "cc": 1, "tank": 2, "mob": 6, "burst": 9, "counters": ["Hayabusa", "Natalia", "Fanny"], "synergies": ["Novaria", "Hylos"]}, {"name": "Melissa", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S", "wr": 0.53, "prio": 83, "banScore": 66, "cc": 3, "tank": 2, "mob": 7, "burst": 7, "counters": ["Belerick", "Pharsa", "Xavier"], "synergies": ["Mathilda", "Tigreal"]}, {"name": "Natan", "role": "Gold", "sec": "Marksman", "dmg": "Mag", "tier": "S", "wr": 0.52, "prio": 82, "banScore": 62, "cc": 3, "tank": 2, "mob": 6, "burst": 8, "counters": ["Baxia", "Hayabusa", "Fanny"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Claude", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S", "wr": 0.51, "prio": 83, "banScore": 66, "cc": 1, "tank": 2, "mob": 9, "burst": 6, "counters": ["Belerick", "Irithel", "Franco"], "synergies": ["Mathilda", "Hylos", "Tigreal"]}, {"name": "Moskov", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 82, "banScore": 68, "cc": 6, "tank": 2, "mob": 8, "burst": 7, "counters": ["Belerick", "Khufra", "Minsitthar"], "synergies": ["Tigreal", "Ruby"]}, {"name": "Ixia", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 77, "banScore": 54, "cc": 4, "tank": 2, "mob": 3, "burst": 8, "counters": ["Hayabusa", "Fanny", "Helcurt"], "synergies": ["Tigreal", "Atlas", "Terizla"]}, {"name": "Brody", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 78, "banScore": 52, "cc": 5, "tank": 3, "mob": 5, "burst": 8, "counters": ["Hayabusa", "Belerick", "Ling"], "synergies": ["Mathilda", "Hylos"]}, {"name": "Wanwan", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 79, "banScore": 64, "cc": 3, "tank": 2, "mob": 9, "burst": 7, "counters": ["Phoveus", "Khufra", "Minsitthar"], "synergies": ["Angela", "Mathilda"]}, {"name": "Karrie", "role": "Gold", "sec": "Marksman", "dmg": "True", "tier": "A", "wr": 0.51, "prio": 78, "banScore": 60, "cc": 2, "tank": 3, "mob": 6, "burst": 6, "counters": ["Pharsa", "Claude", "Xavier"], "synergies": ["Estes", "Tigreal"]}, {"name": "Clint", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 75, "banScore": 48, "cc": 3, "tank": 2, "mob": 6, "burst": 8, "counters": ["Hayabusa", "Belerick"], "synergies": ["Hylos", "Tigreal"]}, {"name": "Irithel", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 74, "banScore": 48, "cc": 1, "tank": 2, "mob": 7, "burst": 7, "counters": ["Hayabusa", "Fanny"], "synergies": ["Mathilda", "Hylos"]}, {"name": "Popol and Kupa", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "A", "wr": 0.51, "prio": 74, "banScore": 48, "cc": 7, "tank": 3, "mob": 4, "burst": 7, "counters": ["Hayabusa", "Ling", "Fanny"], "synergies": ["Tigreal", "Estes"]}, {"name": "Kimmy", "role": "Gold", "sec": "Marksman", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 72, "banScore": 46, "cc": 2, "tank": 2, "mob": 6, "burst": 7, "counters": ["Baxia", "Hayabusa", "Lolita"], "synergies": ["Hylos", "Tigreal"]}, {"name": "Lesley", "role": "Gold", "sec": "Marksman", "dmg": "True", "tier": "B", "wr": 0.5, "prio": 68, "banScore": 42, "cc": 2, "tank": 2, "mob": 6, "burst": 9, "counters": ["Hayabusa", "Natalia", "Helcurt"], "synergies": ["Tigreal", "Hylos"]}, {"name": "Hanabi", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 66, "banScore": 38, "cc": 6, "tank": 2, "mob": 3, "burst": 6, "counters": ["Hayabusa", "Fanny", "Belerick"], "synergies": ["Tigreal", "Lolita"]}, {"name": "Miya", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "B", "wr": 0.51, "prio": 66, "banScore": 38, "cc": 4, "tank": 2, "mob": 5, "burst": 7, "counters": ["Belerick", "Hayabusa", "Kaja"], "synergies": ["Tigreal", "Estes"]}, {"name": "Layla", "role": "Gold", "sec": "Marksman", "dmg": "Phys", "tier": "B", "wr": 0.5, "prio": 64, "banScore": 34, "cc": 2, "tank": 2, "mob": 2, "burst": 8, "counters": ["Hayabusa", "Fanny", "Natalia"], "synergies": ["Tigreal", "Lolita"]}, {"name": "Marcel", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "SS", "wr": 0.58, "prio": 96, "banScore": 95, "cc": 9, "tank": 6, "mob": 5, "burst": 3, "counters": ["Diggie", "Valentina", "Helcurt"], "synergies": ["Obsidia", "Hirara", "Sora"]}, {"name": "Floryn", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "SS", "wr": 0.55, "prio": 91, "banScore": 86, "cc": 4, "tank": 3, "mob": 4, "burst": 2, "counters": ["Baxia", "Hayabusa", "Helcurt"], "synergies": ["Fredrinn", "Lukas", "Obsidia"]}, {"name": "Kalea", "role": "Roam", "sec": "Fighter", "dmg": "Phys", "tier": "S+", "wr": 0.56, "prio": 92, "banScore": 88, "cc": 9, "tank": 8, "mob": 7, "burst": 4, "counters": ["Diggie", "Valir", "Karrie"], "synergies": ["Hirara", "Obsidia", "Granger"]}, {"name": "Mathilda", "role": "Roam", "sec": "Assassin", "dmg": "Mag", "tier": "S+", "wr": 0.53, "prio": 93, "banScore": 86, "cc": 4, "tank": 6, "mob": 10, "burst": 5, "counters": ["Minsitthar", "Khufra", "Phoveus"], "synergies": ["Harith", "Hayabusa", "Suyou", "Ling"]}, {"name": "Hylos", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "S+", "wr": 0.54, "prio": 90, "banScore": 84, "cc": 7, "tank": 10, "mob": 5, "burst": 3, "counters": ["Karrie", "Valir", "Lunox"], "synergies": ["Zhuxin", "Harith", "Granger"]}, {"name": "Chip", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "S+", "wr": 0.54, "prio": 89, "banScore": 82, "cc": 7, "tank": 9, "mob": 10, "burst": 3, "counters": ["Minsitthar", "Khufra", "Valir"], "synergies": ["Hayabusa", "Harith", "Obsidia"]}, {"name": "Tigreal", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "S", "wr": 0.52, "prio": 84, "banScore": 72, "cc": 10, "tank": 9, "mob": 4, "burst": 2, "counters": ["Diggie", "Valir"], "synergies": ["Zhuxin", "Vexana", "Pharsa", "Xavier"]}, {"name": "Khufra", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "S", "wr": 0.54, "prio": 84, "banScore": 68, "cc": 9, "tank": 9, "mob": 6, "burst": 3, "counters": ["Diggie", "Valir"], "synergies": ["Pharsa", "Claude", "Novaria"]}, {"name": "Diggie", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "S", "wr": 0.57, "prio": 82, "banScore": 76, "cc": 5, "tank": 3, "mob": 4, "burst": 5, "counters": ["Helcurt", "Natalia", "Hayabusa"], "synergies": ["Claude", "Granger", "Obsidia"]}, {"name": "Carmilla", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "S", "wr": 0.52, "prio": 82, "banScore": 72, "cc": 8, "tank": 8, "mob": 5, "burst": 4, "counters": ["Diggie", "Valir", "Karrie"], "synergies": ["Xavier", "Vexana", "Pharsa"]}, {"name": "Gatotkaca", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "S", "wr": 0.53, "prio": 82, "banScore": 68, "cc": 8, "tank": 9, "mob": 6, "burst": 5, "counters": ["Karrie", "Valir", "Lunox"], "synergies": ["Novaria", "Pharsa"]}, {"name": "Atlas", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 76, "banScore": 62, "cc": 10, "tank": 8, "mob": 5, "burst": 3, "counters": ["Diggie", "Valir"], "synergies": ["Pharsa", "Xavier", "Vexana"]}, {"name": "Belerick", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "A", "wr": 0.54, "prio": 78, "banScore": 64, "cc": 8, "tank": 10, "mob": 3, "burst": 3, "counters": ["Karrie", "Valir", "Lunox"], "synergies": ["Zhuxin", "Vexana"]}, {"name": "Angela", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "A", "wr": 0.52, "prio": 80, "banScore": 68, "cc": 5, "tank": 3, "mob": 6, "burst": 3, "counters": ["Baxia", "Esmeralda", "Yin"], "synergies": ["Ling", "Fanny", "Suyou", "Lukas"]}, {"name": "Estes", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "A", "wr": 0.53, "prio": 76, "banScore": 72, "cc": 2, "tank": 4, "mob": 2, "burst": 1, "counters": ["Baxia", "Luo Yi", "Carmilla"], "synergies": ["Fredrinn", "Karrie", "Terizla"]}, {"name": "Kaja", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "A", "wr": 0.51, "prio": 78, "banScore": 62, "cc": 8, "tank": 6, "mob": 6, "burst": 5, "counters": ["Diggie", "Valentina"], "synergies": ["Hayabusa", "Novaria", "Beatrix"]}, {"name": "Franco", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.5, "prio": 76, "banScore": 54, "cc": 9, "tank": 7, "mob": 3, "burst": 3, "counters": ["Diggie", "Hylos"], "synergies": ["Novaria", "Beatrix", "Granger"]}, {"name": "Grock", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 77, "banScore": 56, "cc": 7, "tank": 9, "mob": 5, "burst": 5, "counters": ["Valir", "Karrie", "Lunox"], "synergies": ["Novaria", "Pharsa"]}, {"name": "Lolita", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.53, "prio": 75, "banScore": 58, "cc": 7, "tank": 8, "mob": 4, "burst": 3, "counters": ["Terizla", "Diggie"], "synergies": ["Granger", "Obsidia"]}, {"name": "Minotaur", "role": "Roam", "sec": "Tank", "dmg": "Phys", "tier": "A", "wr": 0.52, "prio": 76, "banScore": 54, "cc": 9, "tank": 9, "mob": 4, "burst": 2, "counters": ["Diggie", "Karrie", "Baxia"], "synergies": ["Pharsa", "Vexana"]}, {"name": "Rafaela", "role": "Roam", "sec": "Support", "dmg": "Mag", "tier": "B", "wr": 0.52, "prio": 70, "banScore": 42, "cc": 4, "tank": 4, "mob": 6, "burst": 3, "counters": ["Baxia", "Hayabusa"], "synergies": ["Fredrinn", "Barats"]}, {"name": "Johnson", "role": "Roam", "sec": "Tank", "dmg": "Mag", "tier": "B", "wr": 0.51, "prio": 68, "banScore": 46, "cc": 8, "tank": 9, "mob": 8, "burst": 5, "counters": ["Diggie", "Grock", "Khufra"], "synergies": ["Odette", "Kadita"]}, {"name": "Selena", "role": "Roam", "sec": "Assassin", "dmg": "Mag", "tier": "A", "wr": 0.5, "prio": 74, "banScore": 58, "cc": 8, "tank": 2, "mob": 7, "burst": 8, "counters": ["Diggie", "Hylos", "Kaja"], "synergies": ["Novaria", "Granger"]}];
 
     const COMPS = [
-      { id: 'dive', name: 'High-Mobility Dive', heroes: ['Mathilda','Harith','Suyou','Arlott','Novaria'], note: 'Dominates pickoffs and fast rotations.' },
-      { id: 'wombo', name: 'Zone & Wombo Combo', heroes: ['Hylos','Zhuxin','Terizla','Granger','Hayabusa'], note: 'Massive zone control around Lord & Turtle.' },
-      { id: 'ube', name: 'Front-to-Back Sustain', heroes: ['Estes','Fredrinn','Terizla','Karrie','Vexana'], note: 'Hard to burst down; melts tanky comps.' }
+      { id: 'dive', name: 'High-Mobility Dive', heroes: ['Mathilda','Harith','Suyou','Arlott','Novaria'], note: 'Dominates early rotations, skirmishes, and backline pickoffs.' },
+      { id: 'wombo', name: 'Zone & Wombo Combo', heroes: ['Hylos','Zhuxin','Terizla','Granger','Hayabusa'], note: 'Heavy zone control around Turtle and Lord fights.' },
+      { id: 'pro2026', name: 'Dec 2026 Pro Meta', heroes: ['Marcel','Hirara','Sora','Dori','Obsidia'], note: 'Built around top late-2026 priority bans and flex picks.' },
+      { id: 'sustain', name: 'Front-to-Back Sustain', heroes: ['Floryn','Fredrinn','Gloo','Karrie','Xavier'], note: 'High durability that melts tanky enemy lineups.' }
     ];
 
     const SEQUENCES = {
@@ -340,180 +398,157 @@
 
     let mode = 'mpl';
     let mySide = 'blue';
+    let activeLane = 'ALL';
     let pinnedCompId = null;
     let state = emptyState();
 
     function emptyState() {
-      const banCount = mode === 'mpl' ? 5 : 3;
+      const bc = mode === 'mpl' ? 5 : 3;
       return {
-        blueBans: Array(banCount).fill(null),
-        redBans: Array(banCount).fill(null),
+        blueBans: Array(bc).fill(null),
+        redBans: Array(bc).fill(null),
         bluePicks: Array(5).fill(null),
         redPicks: Array(5).fill(null),
       };
     }
 
-    function changeMode(val) {
-      mode = val;
-      resetDraft();
-    }
-
-    function resetDraft() {
-      state = emptyState();
-      render();
-    }
-
+    function changeMode(v) { mode = v; resetDraft(); }
+    function resetDraft() { state = emptyState(); render(); }
     function toggleMySide() {
       mySide = mySide === 'blue' ? 'red' : 'blue';
-      document.getElementById('mySideBtn').textContent = 'My Side: ' + (mySide === 'blue' ? 'Blue' : 'Red');
+      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'Blue' : 'Red';
       render();
     }
+    function setLane(lane, btn) {
+      activeLane = lane;
+      document.querySelectorAll('.lane-pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderPool();
+    }
 
-    function getCurrentStep() {
-      const seq = SEQUENCES[mode];
-      for (const s of seq) {
+    function getHero(name) { return HEROES.find(h => h.name === name); }
+    function getUsed() {
+      return new Set([...state.blueBans, ...state.redBans, ...state.bluePicks, ...state.redPicks].filter(Boolean));
+    }
+    function getStep() {
+      for (const s of SEQUENCES[mode]) {
         const arr = s.type === 'ban' ? state[s.side + 'Bans'] : state[s.side + 'Picks'];
         if (!arr[s.idx]) return s;
       }
       return null;
     }
 
-    function getUsedSet() {
-      return new Set([...state.blueBans, ...state.redBans, ...state.bluePicks, ...state.redPicks].filter(Boolean));
-    }
-
-    function assignHero(heroName) {
-      const step = getCurrentStep();
-      if (!step) return;
-      if (getUsedSet().has(heroName)) return;
+    function assignHero(name) {
+      const step = getStep();
+      if (!step || getUsed().has(name)) return;
       const arr = step.type === 'ban' ? state[step.side + 'Bans'] : state[step.side + 'Picks'];
-      arr[step.idx] = heroName;
+      arr[step.idx] = name;
       render();
     }
 
     function clearSlot(type, side, idx) {
       const arr = type === 'ban' ? state[side + 'Bans'] : state[side + 'Picks'];
-      if (arr[idx]) {
-        arr[idx] = null;
-        render();
-      }
+      if (arr[idx]) { arr[idx] = null; render(); }
     }
 
-    function getHero(name) {
-      return HEROES.find(h => h.name === name);
+    function tierClass(t) {
+      if (t === 'SS') return 'SS';
+      if (t === 'S+') return 'Sp';
+      return '';
     }
 
     function getRecommendations() {
-      const step = getCurrentStep();
+      const step = getStep();
       if (!step) return [];
-      const used = getUsedSet();
-      const side = step.side;
-      const opp = side === 'blue' ? 'red' : 'blue';
-      const allies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      const used = getUsed();
+      const opp = step.side === 'blue' ? 'red' : 'blue';
+      const allies = state[step.side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
       const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
-      const allyRoles = new Set(allies.map(h => h.role));
+      const allyLanes = new Set(allies.map(h => h.role));
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
       return HEROES.filter(h => !used.has(h.name)).map(h => {
         if (step.type === 'ban') {
-          let score = h.banScore + h.prio * 0.4;
-          let reason = `High meta ban priority (${Math.round(h.wr * 100)}% WR)`;
+          let score = h.banScore + h.prio * 0.35;
+          let reason = `${h.tier} tier • ${Math.round(h.wr * 100)}% WR`;
           for (const a of allies) {
             if (a.counters.includes(h.name)) {
               score += 24;
               reason = `Counters your ${a.name}`;
             }
           }
-          return { hero: h, score, tag: 'BAN', reason };
+          return { hero: h, score: Math.round(score), tag: 'BAN', reason };
         }
 
         let score = h.prio;
         let tag = 'PRIO';
-        let reasons = [`${h.tier} tier ${h.role}`];
+        const reasons = [];
 
-        if (!allyRoles.has(h.role)) score += 14;
-        else score -= 22;
+        if (!allyLanes.has(h.role)) score += 14;
+        else score -= 24;
 
-        // Counter enemy picks
-        let counterHits = [];
-        for (const e of enemies) {
-          if (e.counters.includes(h.name)) {
-            score += 28;
-            counterHits.push(e.name);
-          }
-        }
-        if (counterHits.length) {
+        const cHits = enemies.filter(e => e.counters.includes(h.name)).map(e => e.name);
+        if (cHits.length) {
+          score += 28 * cHits.length;
           tag = 'COUNTER';
-          reasons.unshift(`Counters ${counterHits.join(', ')}`);
+          reasons.push(`Counters ${cHits.join(', ')}`);
         }
 
-        // Synergy with allies
-        let synHits = [];
-        for (const a of allies) {
-          if (a.synergies.includes(h.name) || h.synergies.includes(a.name)) {
-            score += 18;
-            synHits.push(a.name);
-          }
-        }
-        if (synHits.length && !counterHits.length) {
-          tag = 'SYNERGY';
-          reasons.unshift(`Pairs with ${synHits.join(', ')}`);
+        const sHits = allies.filter(a => a.synergies.includes(h.name) || h.synergies.includes(a.name)).map(a => a.name);
+        if (sHits.length) {
+          score += 18 * sHits.length;
+          if (!cHits.length) tag = 'SYNERGY';
+          reasons.push(`Pairs w/ ${sHits.join(', ')}`);
         }
 
-        // Deny pick if hero synergizes strongly with enemy
-        for (const e of enemies) {
-          if (e.synergies.includes(h.name)) {
-            score += 12;
-            if (!counterHits.length && !synHits.length) {
-              tag = 'DENY';
-              reasons.unshift(`Denies ${e.name} combo`);
-            }
-          }
+        const dHits = enemies.filter(e => e.synergies.includes(h.name)).map(e => e.name);
+        if (dHits.length) {
+          score += 12;
+          if (!cHits.length && !sHits.length) tag = 'DENY';
+          reasons.push(`Denies ${dHits[0]}`);
         }
 
-        // Pinned comp bonus
         if (pinned && pinned.heroes.includes(h.name)) {
           score += 20;
-          reasons.unshift(`In pinned comp`);
+          reasons.unshift('Pinned comp');
         }
 
+        if (!reasons.length) reasons.push(`${h.tier} tier ${h.role}`);
         return { hero: h, score: Math.round(score), tag, reason: reasons.slice(0, 2).join(' • ') };
-      }).sort((a, b) => b.score - a.score).slice(0, 8);
+      }).sort((a, b) => b.score - a.score).slice(0, 10);
     }
 
     function renderBoard() {
-      const step = getCurrentStep();
-      const tb = document.getElementById('turnBadge');
+      const step = getStep();
+      const pill = document.getElementById('turnPill');
       if (!step) {
-        tb.textContent = 'DRAFT COMPLETE';
-        tb.className = 'turn-badge';
+        pill.textContent = 'DRAFT COMPLETE';
+        pill.className = 'turn-pill';
       } else {
-        tb.textContent = `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}`;
-        tb.className = `turn-badge ${step.side}`;
+        pill.textContent = `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}`;
+        pill.className = `turn-pill ${step.side}`;
       }
+      document.getElementById('coachTurnLabel').textContent = pill.textContent;
 
-      document.getElementById('blueBans').innerHTML = state.blueBans.map((b, i) => {
-        const active = step && step.type === 'ban' && step.side === 'blue' && step.idx === i;
-        return `<div class="ban-slot blue ${b?'filled':''} ${active?'active-slot':''}" onclick="clearSlot('ban','blue',${i})">${b || 'BAN'}</div>`;
-      }).join('');
-
-      document.getElementById('redBans').innerHTML = state.redBans.map((b, i) => {
-        const active = step && step.type === 'ban' && step.side === 'red' && step.idx === i;
-        return `<div class="ban-slot red ${b?'filled':''} ${active?'active-slot':''}" onclick="clearSlot('ban','red',${i})">${b || 'BAN'}</div>`;
-      }).join('');
-
+      const cls = mode === 'ranked' ? 'ban-group ranked' : 'ban-group';
       ['blue', 'red'].forEach(side => {
+        const el = document.getElementById(side + 'Bans');
+        el.className = cls;
+        el.innerHTML = state[side + 'Bans'].map((b, i) => {
+          const active = step && step.type === 'ban' && step.side === side && step.idx === i;
+          return `<div class="ban-slot ${b ? 'filled' : ''} ${active ? 'active-' + side : ''}" onclick="clearSlot('ban','${side}',${i})">${b || 'BAN'}</div>`;
+        }).join('');
+
         const picks = state[side + 'Picks'];
         document.getElementById(side + 'Count').textContent = `${picks.filter(Boolean).length}/5`;
         document.getElementById(side + 'Picks').innerHTML = picks.map((p, i) => {
           const active = step && step.type === 'pick' && step.side === side && step.idx === i;
           const h = p ? getHero(p) : null;
-          return `<div class="slot ${side} ${active?'active-slot':''}" onclick="clearSlot('pick','${side}',${i})">
+          return `<div class="pick-slot ${side} ${active ? 'active' : ''}" onclick="clearSlot('pick','${side}',${i})">
             <div>
-              <div class="slot-name">${h ? h.name : '—'}</div>
-              <div class="slot-sub">${h ? h.role + ' • ' + h.dmg : 'Slot ' + (i+1)}</div>
+              ${h ? `<div class="p-name">${h.name}</div><div class="p-sub">${h.role} • ${h.dmg}</div>` : `<div class="p-empty">Pick ${i + 1}</div>`}
             </div>
-            ${h ? `<span class="slot-tag">${h.tier}</span>` : ''}
+            ${h ? `<span class="tier-chip ${tierClass(h.tier)}">${h.tier}</span>` : ''}
           </div>`;
         }).join('');
       });
@@ -524,43 +559,45 @@
       const strip = document.getElementById('coachStrip');
       const detail = document.getElementById('coachDetail');
       if (!recs.length) {
-        strip.innerHTML = `<div class="rec-card"><div class="rec-name">Draft Complete</div><div class="rec-reason">Check the Analytics tab for team comparison.</div></div>`;
-        detail.innerHTML = '<p style="font-size:12px;color:var(--muted);">Draft is complete.</p>';
+        strip.innerHTML = `<div class="rec-card"><div class="rec-hero">Done!</div><div class="rec-why">Open Analytics to compare both lineups.</div></div>`;
+        detail.innerHTML = `<p style="font-size:12px;color:var(--muted);">Draft is complete.</p>`;
         return;
       }
-
       strip.innerHTML = recs.map(r => `
-        <div class="rec-card" onclick="assignHero('${r.hero.name}')">
-          <div class="rec-top">
-            <span class="rec-name">${r.hero.name}</span>
-            <span class="rec-badge ${r.tag}">${r.tag}</span>
+        <div class="rec-card" onclick="assignHero('${r.hero.name.replace(/'/g, "\\'")}')">
+          <div class="rec-row">
+            <span class="rec-hero">${r.hero.name}</span>
+            <span class="badge ${r.tag}">${r.tag}</span>
           </div>
-          <div class="rec-reason">${r.reason}</div>
-          <div class="rec-meta">${r.hero.role} • ${Math.round(r.hero.wr*100)}% WR • Score ${r.score}</div>
+          <div class="rec-why">${r.reason}</div>
+          <div class="rec-stat">${r.hero.role} • ${Math.round(r.hero.wr * 100)}% WR</div>
         </div>
       `).join('');
 
-      detail.innerHTML = recs.map(r => `
-        <div class="comp-item" onclick="assignHero('${r.hero.name}')" style="cursor:pointer;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${r.hero.name} (${r.hero.role})</strong>
-            <span class="rec-badge ${r.tag}">${r.tag} • ${r.score}</span>
+      detail.innerHTML = recs.map((r, i) => `
+        <div class="list-item" style="cursor:pointer;" onclick="assignHero('${r.hero.name.replace(/'/g, "\\'")}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong>#${i + 1} ${r.hero.name} <span style="color:var(--muted);font-weight:500;">(${r.hero.role})</span></strong>
+            <span class="badge ${r.tag}">${r.tag} • ${r.score}</span>
           </div>
-          <div style="font-size:11px;color:var(--muted);margin-top:4px;">${r.reason}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">${r.reason} • Tier ${r.hero.tier} • ${Math.round(r.hero.wr * 100)}% WR</div>
         </div>
       `).join('');
     }
 
     function renderPool() {
-      const q = document.getElementById('searchInput').value.toLowerCase();
-      const role = document.getElementById('roleFilter').value;
-      const used = getUsedSet();
-      const list = HEROES.filter(h => (role === 'ALL' || h.role === role) && h.name.toLowerCase().includes(q));
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const used = getUsed();
+      const list = HEROES
+        .filter(h => (activeLane === 'ALL' || h.role === activeLane) && h.name.toLowerCase().includes(q))
+        .sort((a, b) => b.prio - a.prio);
+
+      document.getElementById('poolCount').textContent = `${list.length} shown`;
       document.getElementById('heroGrid').innerHTML = list.map(h => `
-        <div class="hero-tile ${used.has(h.name)?'used':''}" onclick="assignHero('${h.name}')">
-          <div class="h-name">${h.name}</div>
-          <div class="h-role">${h.role}</div>
-          <div class="h-tier">${h.tier} • ${Math.round(h.wr*100)}%</div>
+        <div class="hero-card ${used.has(h.name) ? 'used' : ''}" onclick="assignHero('${h.name.replace(/'/g, "\\'")}')">
+          <div class="hc-name">${h.name}</div>
+          <div class="hc-meta">${h.role} • ${Math.round(h.wr * 100)}%</div>
+          <div class="hc-tier">${h.tier}</div>
         </div>
       `).join('');
     }
@@ -575,42 +612,45 @@
         ['Mobility', 'mob'],
         ['Burst Damage', 'burst']
       ];
-      document.getElementById('analyticsPanel').innerHTML = metrics.map(([label, key]) => {
+      document.getElementById('analyticsBars').innerHTML = metrics.map(([label, key]) => {
         const bv = sum(blue, key);
         const rv = sum(red, key);
-        const total = Math.max(1, bv + rv);
+        const tot = Math.max(1, bv + rv);
         return `<div class="bar-row">
-          <div class="bar-label"><span style="color:var(--blue)">${bv}</span><strong>${label}</strong><span style="color:var(--red)">${rv}</span></div>
-          <div class="bar-track">
-            <div class="bar-blue" style="width:${(bv/total)*100}%"></div>
-            <div class="bar-red" style="width:${(rv/total)*100}%"></div>
-          </div>
+          <div class="bar-top"><span style="color:var(--blue);font-weight:700;">${bv}</span><strong>${label}</strong><span style="color:var(--red);font-weight:700;">${rv}</span></div>
+          <div class="bar-track"><div class="bar-b" style="width:${(bv/tot)*100}%"></div><div class="bar-r" style="width:${(rv/tot)*100}%"></div></div>
         </div>`;
       }).join('');
+
+      const lanes = ['EXP', 'Jungle', 'Mid', 'Gold', 'Roam'];
+      const cov = (team, label, color) => {
+        const set = new Set(team.map(h => h.role));
+        return `<div style="margin-bottom:10px;">
+          <div style="font-size:11px;font-weight:800;color:${color};">${label}</div>
+          <div class="role-chips">${lanes.map(l => `<span class="rchip ${set.has(l) ? 'ok' : ''}">${l}</span>`).join('')}</div>
+        </div>`;
+      };
+      document.getElementById('laneCoverage').innerHTML = cov(blue, 'BLUE TEAM', 'var(--blue)') + cov(red, 'RED TEAM', 'var(--red)');
     }
 
     function renderComps() {
       document.getElementById('compsList').innerHTML = COMPS.map(c => `
-        <div class="comp-item ${pinnedCompId===c.id?'pinned':''}">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="list-item ${pinnedCompId === c.id ? 'pinned' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>${c.name}</strong>
-            <button onclick="pinComp('${c.id}')" class="${pinnedCompId===c.id?'primary':''}" style="padding:3px 8px;font-size:10px;">
-              ${pinnedCompId===c.id?'Pinned':'Pin'}
+            <button class="${pinnedCompId === c.id ? 'btn-blue' : ''}" onclick="togglePin('${c.id}')" style="padding:4px 10px;font-size:10px;">
+              ${pinnedCompId === c.id ? 'Pinned' : 'Pin'}
             </button>
           </div>
-          <div style="font-size:11px;color:var(--blue);margin:4px 0;">${c.heroes.join(' • ')}</div>
+          <div style="font-size:11px;color:var(--blue);margin:5px 0;">${c.heroes.join(' • ')}</div>
           <div style="font-size:11px;color:var(--muted);">${c.note}</div>
         </div>
       `).join('');
     }
 
-    function pinComp(id) {
-      pinnedCompId = pinnedCompId === id ? null : id;
-      render();
-    }
-
+    function togglePin(id) { pinnedCompId = pinnedCompId === id ? null : id; render(); }
     function switchTab(name, btn) {
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-view').forEach(p => p.classList.remove('active'));
       document.getElementById('tab-' + name).classList.add('active');
       document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -628,32 +668,34 @@
       const dot = document.getElementById('statusDot');
       const txt = document.getElementById('statusText');
       try {
-        txt.textContent = 'Syncing live stats...';
+        txt.textContent = 'Syncing official + mlbb.gg pro...';
         const res = await fetch('/api/meta' + (force ? '?refresh=true' : ''));
         if (!res.ok) throw new Error('Offline');
         const data = await res.json();
         const list = data.heroes?.length ? data.heroes : (data.fallback?.data || []);
         let updated = 0;
         list.forEach(live => {
-          const hero = HEROES.find(h => h.name.toLowerCase() === (live.name || live.hero)?.toLowerCase());
+          const nm = (live.name || live.hero || '').toLowerCase();
+          const hero = HEROES.find(h => h.name.toLowerCase() === nm);
           if (!hero) return;
           if (live.winRate != null) hero.wr = live.winRate;
           if (live.banRate != null) hero.banScore = Math.round(live.banRate * 100);
-          if (live.pickRate != null) hero.prio = Math.min(100, Math.round(live.pickRate * 100 + hero.banScore * 0.5));
+          if (live.pickRate != null) hero.prio = Math.min(100, Math.round(live.pickRate * 100 + hero.banScore * 0.6));
           if (live.tier) hero.tier = live.tier;
           if (live.counters?.length) hero.counters = live.counters;
           updated++;
         });
         if (updated > 0) {
           dot.classList.add('live');
-          txt.textContent = `Live meta synced (${updated} heroes)`;
+          txt.textContent = `Live synced • ${updated} heroes updated`;
         } else {
-          txt.textContent = 'Using bundled meta snapshot';
+          dot.classList.remove('live');
+          txt.textContent = `${HEROES.length} heroes • Built-in meta`;
         }
         render();
       } catch {
         dot.classList.remove('live');
-        txt.textContent = 'Using bundled meta (offline)';
+        txt.textContent = `${HEROES.length} heroes • Built-in meta (offline)`;
       }
     }
 

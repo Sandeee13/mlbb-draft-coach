@@ -1,6 +1,6 @@
 {
-  "name": "mlbb-draft-proxy",
-  "version": "1.0.0",
+  "name": "mlbb-draft-coach",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.js"
