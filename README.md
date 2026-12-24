@@ -1,7 +1,6 @@
-# MLBB Live Draft Coach v15
+# MLBB Live Draft Coach v16
 
-Changes from v14:
-- **Retained Last-Synced Stats (No Auto-Sync on Open):** Opening the website now loads your last synced stats from browser `localStorage` (or the server's persisted `meta-cache.json`) instead of re-scraping `mlbb.gg` every time.
-- **Manual Refresh Only:** Stats only refresh when you explicitly click the **Sync** button.
-- **Server-Side Disk Cache (`meta-cache.json`):** Server retains the last synced hero stats, counters, and synergies across restarts and serves them on `/api/meta` unless `?refresh=true` is passed.
-- **Hardcoded Pro Counters & Synergies:** Keeps all 128 hardcoded Pro counter tiers and 124 hardcoded Pro synergy tiers (`efef.json`) protected from live overwrites.
+Changes from v15:
+- **Meta-First Recommendation Engine:** Reweighted `getRecommendations()` so hero meta strength (Tier `SS`/`S+`/`S`/`A`, Win Rate, Pick/Ban priority, and low-presence penalties) is the primary driver of recommendations.
+- **Scaled & Capped Counter/Synergy Bonuses:** Counter, synergy, deny, and roam heuristic bonuses are now smaller, capped, and multiplied by each hero's meta tier multiplier (`SS: 1.15x`, `S+: 1.05x`, `S: 1.0x`, `A: 0.85x`, `B: 0.50x`, `C: 0.25x`, `D: 0.15x`) so out-of-meta heroes no longer jump ahead purely because they are listed as a counter or synergy.
+- **Retains v15 Features:** Persistent last-synced stats (`localStorage` + `meta-cache.json`) with no auto-sync on open, plus all hardcoded Pro counters and synergies.

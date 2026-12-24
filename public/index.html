@@ -467,6 +467,47 @@
       const allyLanes = new Set(allies.map(h => h.role));
       const pinned = COMPS.find(c => c.id === pinnedCompId);
 
+      // Tier-based meta weighting so meta heroes lead and off-meta heroes can't hijack recs purely via counter/synergy
+      const TIER_BONUS = { 'SS': 55, 'S+': 42, 'S': 32, 'A': 16, 'B': -10, 'C': -28, 'D': -45 };
+      const TIER_MULT  = { 'SS': 1.15, 'S+': 1.05, 'S': 1.0, 'A': 0.85, 'B': 0.50, 'C': 0.25, 'D': 0.15 };
+
+      const getMetaInfo = (h) => {
+        const tier = (h.tier || '').toUpperCase();
+        const hasStats = h.wr != null || h.pr != null || h.br != null || tier;
+        let metaScore = 0;
+        let metaMult = 1.0;
+
+        if (tier && TIER_BONUS[tier] != null) {
+          metaScore += TIER_BONUS[tier];
+          metaMult = TIER_MULT[tier];
+        } else if (hasStats) {
+          // Derive meta standing from pick/ban/win rate if tier is missing
+          const prio = h.prio ?? 0;
+          const wr = h.wr ?? 0.5;
+          if (prio >= 55 || wr >= 0.54) { metaScore += 32; metaMult = 1.0; }
+          else if (prio >= 30 || wr >= 0.515) { metaScore += 14; metaMult = 0.85; }
+          else if (prio >= 12 || wr >= 0.485) { metaScore -= 4; metaMult = 0.6; }
+          else { metaScore -= 24; metaMult = 0.35; }
+        }
+
+        // Priority & win rate contribution
+        const prioScore = h.prio != null ? h.prio * 0.95 : 0;
+        const wrScore = h.wr != null ? (h.wr - 0.5) * 140 : 0;
+        // Penalize very low pick+ban presence when live stats are synced
+        const pr = h.pr ?? null;
+        const br = h.br ?? null;
+        let presencePenalty = 0;
+        if (pr != null && br != null) {
+          const presence = pr + br;
+          if (presence < 0.015) presencePenalty = -22;
+          else if (presence < 0.04) presencePenalty = -10;
+        }
+
+        const totalMeta = metaScore + prioScore + wrScore + presencePenalty;
+        const isOffMeta = (tier === 'B' || tier === 'C' || tier === 'D') || (pr != null && br != null && (pr + br) < 0.02 && (!tier || tier === 'A'));
+        return { totalMeta, metaMult, isOffMeta, hasStats };
+      };
+
       // Analyst Roam & Late-Pick Heuristics (Mobility, Sustain, Anti-Khufra, Anti-Dive)
       const HEAL_SUSTAIN = ['Estes', 'Rafaela', 'Floryn', 'Angela'];
       const DISRUPT_ANTI_DIVE = ['Marcel', 'Kalea', 'Kaja', 'Grock', 'Hylos', 'Atlas', 'Khufra', 'Diggie'];
@@ -484,74 +525,82 @@
       const mathildaUnavailable = used.has('Mathilda');
 
       return HEROES.filter(h => !used.has(h.name)).map(h => {
+        const meta = getMetaInfo(h);
+
         if (step.type === 'ban') {
-          let score = (h.banScore ?? 0) + (h.prio ?? 0) * 0.35;
+          let score = (h.banScore ?? 0) * 1.1 + meta.totalMeta * 0.55;
           const parts = [];
           if (h.tier) parts.push(`${h.tier} tier`);
           if (h.wr != null) parts.push(`${(h.wr * 100).toFixed(1)}% WR`);
           if (h.br != null) parts.push(`${(h.br * 100).toFixed(1)}% BR`);
           let reason = parts.length ? parts.join(' • ') : 'No live stats yet';
           for (const a of allies) {
+            let cBan = 0;
+            let cLabel = '';
             if (a.counterTiers) {
-              if (a.counterTiers.high?.includes(h.name)) {
-                score += 28;
-                reason = `High counter to your ${a.name}`;
-              } else if (a.counterTiers.medium?.includes(h.name)) {
-                score += 18;
-                reason = `Medium counter to your ${a.name}`;
-              } else if (a.counterTiers.low?.includes(h.name)) {
-                score += 10;
-                reason = `Low counter to your ${a.name}`;
-              }
+              if (a.counterTiers.high?.includes(h.name)) { cBan = 18; cLabel = `High counter to your ${a.name}`; }
+              else if (a.counterTiers.medium?.includes(h.name)) { cBan = 11; cLabel = `Medium counter to your ${a.name}`; }
+              else if (a.counterTiers.low?.includes(h.name)) { cBan = 6; cLabel = `Low counter to your ${a.name}`; }
             } else if (a.counters.includes(h.name)) {
-              score += 24;
-              reason = `Counters your ${a.name}`;
+              cBan = 14; cLabel = `Counters your ${a.name}`;
+            }
+            if (cBan > 0) {
+              score += cBan * meta.metaMult;
+              if (!meta.isOffMeta) reason = cLabel;
             }
           }
           return { hero: h, score: Math.round(score), tag: 'BAN', reason };
         }
 
-        let score = h.prio ?? 0;
+        // Base score heavily driven by current meta strength
+        let score = meta.totalMeta;
         let tag = 'PRIO';
         const reasons = [];
 
-        if (!allyLanes.has(h.role)) score += 14;
-        else score -= 24;
+        if (!allyLanes.has(h.role)) score += 16;
+        else score -= 30;
 
+        // Counters (scaled by hero's meta viability and capped so off-meta picks don't dominate)
         const cHits = [];
         let cBonus = 0;
         for (const e of enemies) {
           if (e.counterTiers) {
             if (e.counterTiers.high?.includes(h.name)) {
-              cBonus += 34;
+              cBonus += 18;
               cHits.push(`${e.name} (H)`);
             } else if (e.counterTiers.medium?.includes(h.name)) {
-              cBonus += 22;
+              cBonus += 11;
               cHits.push(`${e.name} (M)`);
             } else if (e.counterTiers.low?.includes(h.name)) {
-              cBonus += 12;
+              cBonus += 6;
               cHits.push(`${e.name} (L)`);
             }
           } else if (e.counters.includes(h.name)) {
-            cBonus += 28;
+            cBonus += 14;
             cHits.push(e.name);
           }
         }
+        const scaledCBonus = Math.min(34, cBonus) * meta.metaMult;
         if (cHits.length) {
-          score += cBonus;
-          tag = 'COUNTER';
-          reasons.push(`Counters ${cHits.join(', ')}`);
+          score += scaledCBonus;
+          if (!meta.isOffMeta) {
+            tag = 'COUNTER';
+            reasons.push(`Counters ${cHits.join(', ')}`);
+          } else {
+            reasons.push(`Off-meta counter vs ${cHits[0]}`);
+          }
         }
 
+        // Synergies (scaled by hero's meta viability and capped)
         const synWeight = (src, targetName) => {
           if (src.synergyTiers) {
-            if (src.synergyTiers.high?.includes(targetName)) return 26;
-            if (src.synergyTiers.medium?.includes(targetName)) return 18;
-            if (src.synergyTiers.low?.includes(targetName)) return 10;
-            if (src.synergyTiers.unrated?.includes(targetName)) return 14;
+            if (src.synergyTiers.high?.includes(targetName)) return 14;
+            if (src.synergyTiers.medium?.includes(targetName)) return 9;
+            if (src.synergyTiers.low?.includes(targetName)) return 5;
+            if (src.synergyTiers.unrated?.includes(targetName)) return 7;
             return 0;
           }
-          return src.synergies?.includes(targetName) ? 18 : 0;
+          return src.synergies?.includes(targetName) ? 9 : 0;
         };
         const sHits = [];
         let sBonus = 0;
@@ -562,89 +611,87 @@
             sBonus += w;
           }
         });
+        const scaledSBonus = Math.min(26, sBonus) * meta.metaMult;
         if (sHits.length) {
-          score += sBonus;
-          if (!cHits.length) tag = 'SYNERGY';
-          reasons.push(`Pairs w/ ${sHits.join(', ')}`);
+          score += scaledSBonus;
+          if (!meta.isOffMeta) {
+            if (!cHits.length) tag = 'SYNERGY';
+            reasons.push(`Pairs w/ ${sHits.join(', ')}`);
+          }
         }
 
+        // Deny picks
         const dHits = enemies.filter(e => e.synergies.includes(h.name)).map(e => e.name);
         if (dHits.length) {
-          score += 12;
-          if (!cHits.length && !sHits.length) tag = 'DENY';
-          reasons.push(`Denies ${dHits[0]}`);
+          score += 8 * meta.metaMult;
+          if (!meta.isOffMeta && !cHits.length && !sHits.length) {
+            tag = 'DENY';
+            reasons.push(`Denies ${dHits[0]}`);
+          }
         }
 
-        // --- ANALYST ROAM HEURISTICS ---
+        // --- ANALYST ROAM HEURISTICS (also scaled by meta viability) ---
         if (h.role === 'Roam' && !allyLanes.has('Roam')) {
-          // Rule 1: Low-mobility / tanky utility frontline needs speed + sustain
           if (allyHasLowMobUtility) {
             if (h.name === 'Mathilda') {
-              score += 36;
-              tag = 'SYNERGY';
-              reasons.unshift('Fixes low team mobility');
+              score += 22 * meta.metaMult;
+              if (!meta.isOffMeta) { tag = 'SYNERGY'; reasons.unshift('Fixes low team mobility'); }
             } else if (h.name === 'Rafaela') {
-              score += mathildaUnavailable ? 36 : 24;
-              tag = 'SYNERGY';
-              reasons.unshift(mathildaUnavailable ? 'Best speed/heal fallback (Mathilda out)' : 'Speed + heal for slow frontline');
+              score += (mathildaUnavailable ? 22 : 14) * meta.metaMult;
+              if (!meta.isOffMeta) { tag = 'SYNERGY'; reasons.unshift(mathildaUnavailable ? 'Best speed/heal fallback (Mathilda out)' : 'Speed + heal for slow frontline'); }
             } else if (HEAL_SUSTAIN.includes(h.name)) {
               if (h.name === 'Estes' && enemyHasYuZhong) {
-                score += 6;
-                reasons.unshift('UBE sustain (watch out for Yu Zhong dive)');
+                score += 4 * meta.metaMult;
+                if (!meta.isOffMeta) reasons.unshift('UBE sustain (watch out for Yu Zhong dive)');
               } else {
-                score += 20;
-                reasons.unshift('Amplifies tanky frontline sustain');
+                score += 12 * meta.metaMult;
+                if (!meta.isOffMeta) reasons.unshift('Amplifies tanky frontline sustain');
               }
             }
           }
 
-          // Rule 2: Already have frontline (e.g., Barats/Fredrinn/Terizla) -> prefer disrupt/tempo support
           if (allyHasFrontline && DISRUPT_ANTI_DIVE.includes(h.name)) {
-            score += 14;
+            score += 9 * meta.metaMult;
           }
 
-          // Rule 3: Enemy has Khufra -> penalize dash roamers, boost anti-dash disruptors
           if (enemyHasKhufra) {
             if (DASH_ROAMERS.includes(h.name)) {
-              score -= 22;
+              score -= 18;
               reasons.push('Avoid dash roam vs Khufra');
             }
             if (h.name === 'Marcel') {
-              score += 34;
-              tag = 'COUNTER';
-              reasons.unshift('Disrupts Khufra & dive comps');
+              score += 22 * meta.metaMult;
+              if (!meta.isOffMeta) { tag = 'COUNTER'; reasons.unshift('Disrupts Khufra & dive comps'); }
             } else if (['Kaja', 'Grock', 'Kalea', 'Hylos', 'Rafaela', 'Atlas'].includes(h.name)) {
-              score += 16;
-              if (!cHits.length) tag = 'COUNTER';
-              reasons.unshift('Safe disrupt/tempo vs Khufra');
+              score += 10 * meta.metaMult;
+              if (!cHits.length && !meta.isOffMeta) tag = 'COUNTER';
+              if (!meta.isOffMeta) reasons.unshift('Safe disrupt/tempo vs Khufra');
             }
           }
 
-          // Rule 4: Enemy dive comp (Lancelot/Hayabusa/Pharsa/Cici etc.)
           if (enemyDiveCount >= 2 && DISRUPT_ANTI_DIVE.includes(h.name)) {
-            score += 18;
-            if (h.name === 'Marcel') {
-              score += 12;
+            score += 11 * meta.metaMult;
+            if (h.name === 'Marcel' && !meta.isOffMeta) {
+              score += 8 * meta.metaMult;
               tag = 'COUNTER';
               reasons.unshift('Top anti-dive disruptor');
-            } else if (!reasons.some(r => r.includes('anti-dive') || r.includes('Disrupts'))) {
+            } else if (!meta.isOffMeta && !reasons.some(r => r.includes('anti-dive') || r.includes('Disrupts'))) {
               reasons.unshift('Peels enemy dive');
             }
           }
 
-          // Rule 5: Novaria + Marcel combo synergy
           if (allyHasNovaria && h.name === 'Marcel') {
-            score += 16;
-            reasons.unshift('Novaria-Marcel pickoff combo');
+            score += 10 * meta.metaMult;
+            if (!meta.isOffMeta) reasons.unshift('Novaria-Marcel pickoff combo');
           }
         }
 
         if (pinned && pinned.heroes.includes(h.name)) {
-          score += 20;
+          score += 14 * meta.metaMult;
           reasons.unshift('Pinned comp');
         }
 
-        if (!reasons.length) reasons.push(h.tier ? `${h.tier} tier ${h.role}` : `${h.role} (no live stats)`);
+        if (!reasons.length) reasons.push(h.tier ? `${h.tier} tier meta ${h.role}` : `${h.role} (no live stats)`);
         return { hero: h, score: Math.round(score), tag, reason: reasons.slice(0, 2).join(' • ') };
       }).sort((a, b) => b.score - a.score).slice(0, 10);
     }

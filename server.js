@@ -819,5 +819,5 @@ app.get('/api/synergies', (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v15 (hardcoded Pro counters & synergies + persistent last-synced stats) running on port ${PORT}`);
+  console.log(`MLBB Draft Coach v16 (meta-first recommendations + persistent last-synced stats) running on port ${PORT}`);
 });
