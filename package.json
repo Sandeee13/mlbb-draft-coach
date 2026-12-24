@@ -1,0 +1,14 @@
+{
+  "name": "mlbb-draft-proxy",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "playwright": "1.66.0"
+  }
+}

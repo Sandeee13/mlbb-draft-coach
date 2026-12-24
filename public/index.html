@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MLBB Live Draft Coach</title>
+  <style>
+    :root {
+      --bg: #080d18;
+      --panel: #101828;
+      --panel-2: #172238;
+      --border: #243350;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --blue: #38bdf8;
+      --blue-bg: rgba(56, 189, 248, 0.14);
+      --red: #fb7185;
+      --red-bg: rgba(251, 113, 133, 0.14);
+      --gold: #facc15;
+      --green: #34d399;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 68px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(8, 13, 24, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand { font-weight: 800; font-size: 14px; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px; }
+    .brand span { color: var(--gold); }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+    button, select, input {
+      font-family: inherit; font-size: 12px; color: var(--text);
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.active, button.primary { background: var(--blue); color: #06101f; border-color: var(--blue); }
+    button.danger { background: rgba(251,113,133,0.18); border-color: var(--red); color: var(--red); }
+
+    .status-bar {
+      font-size: 11px; color: var(--muted);
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 5px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 4px; background: var(--gold); }
+    .dot.live { background: var(--green); }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 10px; }
+
+    /* Ban Bar */
+    .ban-bar {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+      margin-bottom: 10px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px;
+    }
+    .bans { display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
+    .bans.red { justify-content: flex-end; }
+    .ban-slot {
+      min-width: 44px; height: 34px; border-radius: 6px;
+      border: 1px dashed var(--border); background: rgba(255,255,255,0.03);
+      font-size: 9px; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 2px; color: var(--muted); cursor: pointer;
+    }
+    .ban-slot.filled { border-style: solid; color: var(--text); font-weight: 700; text-decoration: line-through; opacity: 0.85; }
+    .ban-slot.blue.active-slot { border: 2px solid var(--blue); box-shadow: 0 0 8px var(--blue-bg); }
+    .ban-slot.red.active-slot { border: 2px solid var(--red); box-shadow: 0 0 8px var(--red-bg); }
+    .turn-badge {
+      text-align: center; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      background: var(--panel-2); border: 1px solid var(--border); white-space: nowrap;
+    }
+    .turn-badge.blue { border-color: var(--blue); color: var(--blue); }
+    .turn-badge.red { border-color: var(--red); color: var(--red); }
+
+    /* In-Game Left vs Right Draft Board */
+    .board {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;
+    }
+    .team-col { display: flex; flex-direction: column; gap: 6px; }
+    .team-head {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.5px;
+      display: flex; justify-content: space-between; padding: 0 4px;
+    }
+    .team-head.blue { color: var(--blue); }
+    .team-head.red { color: var(--red); }
+    .slot {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; min-height: 52px; display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; transition: border-color 0.15s;
+    }
+    .slot.blue { border-left: 3px solid var(--blue); }
+    .slot.red { border-right: 3px solid var(--red); flex-direction: row-reverse; text-align: right; }
+    .slot.active-slot { box-shadow: 0 0 0 2px var(--gold); background: var(--panel-2); }
+    .slot-name { font-size: 13px; font-weight: 700; }
+    .slot-sub { font-size: 10px; color: var(--muted); }
+    .slot-tag { font-size: 9px; padding: 2px 5px; border-radius: 4px; background: var(--panel-2); color: var(--gold); font-weight: 700; }
+
+    /* Coach Strip */
+    .section-title {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+      color: var(--muted); margin: 10px 2px 6px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .coach-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity;
+    }
+    .rec-card {
+      min-width: 158px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px; cursor: pointer; scroll-snap-align: start; flex-shrink: 0;
+    }
+    .rec-card:active { transform: scale(0.98); }
+    .rec-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .rec-name { font-size: 13px; font-weight: 800; }
+    .rec-badge { font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 4px; text-transform: uppercase; }
+    .rec-badge.COUNTER { background: rgba(251,113,133,0.2); color: var(--red); }
+    .rec-badge.SYNERGY { background: rgba(52,211,153,0.2); color: var(--green); }
+    .rec-badge.DENY { background: rgba(167,139,250,0.22); color: var(--purple); }
+    .rec-badge.PRIO, .rec-badge.BAN { background: rgba(250,204,21,0.2); color: var(--gold); }
+    .rec-reason { font-size: 10px; color: var(--muted); line-height: 1.3; }
+    .rec-meta { font-size: 10px; margin-top: 5px; color: var(--blue); font-weight: 700; }
+
+    /* Hero Pool */
+    .filters { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+    .filters input { flex: 1; min-width: 140px; }
+    .hero-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+    }
+    .hero-tile {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 6px; text-align: center; cursor: pointer;
+    }
+    .hero-tile.used { opacity: 0.3; pointer-events: none; }
+    .hero-tile .h-name { font-size: 12px; font-weight: 700; }
+    .hero-tile .h-role { font-size: 9px; color: var(--muted); margin-top: 2px; }
+    .hero-tile .h-tier { font-size: 9px; font-weight: 800; color: var(--gold); margin-top: 3px; }
+
+    /* Cards for Analytics & Comps */
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .bar-row { margin-bottom: 8px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
+    .bar-track { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; display: flex; }
+    .bar-blue { background: var(--blue); height: 100%; }
+    .bar-red { background: var(--red); height: 100%; margin-left: auto; }
+    .comp-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: var(--panel-2); }
+    .comp-item.pinned { border-color: var(--gold); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Bottom Mobile Nav */
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(16, 24, 40, 0.96); backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    nav.bottom-nav button {
+      border: none; border-radius: 0; background: transparent; color: var(--muted);
+      padding: 12px 4px; font-size: 11px; font-weight: 700;
+    }
+    nav.bottom-nav button.active { color: var(--blue); border-top: 2px solid var(--blue); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">⚔️ MLBB <span>DRAFT COACH</span></div>
+    <div class="header-actions">
+      <select id="modeSelect" onchange="changeMode(this.value)">
+        <option value="mpl">MPL (10 Ban)</option>
+        <option value="ranked">Ranked (6 Ban)</option>
+      </select>
+      <button onclick="resetDraft()" class="danger">Reset</button>
+    </div>
+  </header>
+
+  <div class="status-bar">
+    <span><span id="statusDot" class="dot"></span><span id="statusText">Using bundled meta snapshot</span></span>
+    <button onclick="syncLiveMeta(true)" style="padding:3px 8px;font-size:10px;">Sync Live</button>
+  </div>
+
+  <div class="container">
+    <!-- DRAFT TAB -->
+    <div id="tab-draft" class="tab-panel active">
+      <div class="ban-bar">
+        <div id="blueBans" class="bans blue"></div>
+        <div id="turnBadge" class="turn-badge">BLUE BAN</div>
+        <div id="redBans" class="bans red"></div>
+      </div>
+
+      <div class="board">
+        <div class="team-col">
+          <div class="team-head blue"><span>BLUE TEAM</span><span id="blueCount">0/5</span></div>
+          <div id="bluePicks"></div>
+        </div>
+        <div class="team-col">
+          <div class="team-head red"><span id="redCount">0/5</span><span>RED TEAM</span></div>
+          <div id="redPicks"></div>
+        </div>
+      </div>
+
+      <div class="section-title">
+        <span>Coach Picks (Tap to Lock)</span>
+        <button onclick="toggleMySide()" id="mySideBtn" style="padding:3px 8px;font-size:10px;">My Side: Blue</button>
+      </div>
+      <div id="coachStrip" class="coach-strip"></div>
+
+      <div class="section-title"><span>Hero Pool (Tap Slot to Clear)</span></div>
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Search hero..." oninput="renderPool()" />
+        <select id="roleFilter" onchange="renderPool()">
+          <option value="ALL">All Roles</option>
+          <option value="EXP">EXP</option>
+          <option value="Jungle">Jungle</option>
+          <option value="Mid">Mid</option>
+          <option value="Gold">Gold</option>
+          <option value="Roam">Roam</option>
+        </select>
+      </div>
+      <div id="heroGrid" class="hero-grid"></div>
+    </div>
+
+    <!-- COACH TAB -->
+    <div id="tab-coach" class="tab-panel">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;"><span>Detailed Turn Breakdown</span></div>
+        <div id="coachDetail"></div>
+      </div>
+    </div>
+
+    <!-- ANALYTICS TAB -->
+    <div id="tab-analytics" class="tab-panel">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;"><span>Team Comparison</span></div>
+        <div id="analyticsPanel"></div>
+      </div>
+    </div>
+
+    <!-- COMPS TAB -->
+    <div id="tab-comps" class="tab-panel">
+      <div class="card">
+        <div class="section-title" style="margin-top:0;"><span>Proven Comps (Pin to Guide Coach)</span></div>
+        <div id="compsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="active" onclick="switchTab('draft', this)">Draft</button>
+    <button onclick="switchTab('coach', this)">Coach</button>
+    <button onclick="switchTab('analytics', this)">Analytics</button>
+    <button onclick="switchTab('comps', this)">Comps</button>
+  </nav>
+
+  <script>
+    const HEROES = [
+      { name: 'Fanny', role: 'Jungle', dmg: 'Phys', tier: 'S+', wr: 0.51, prio: 95, banScore: 96, cc: 2, tank: 2, mob: 10, burst: 9, counters: ['Khufra','Minsitthar','Franco'], synergies: ['Estes','Angela','Mathilda'] },
+      { name: 'Ling', role: 'Jungle', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 88, banScore: 84, cc: 2, tank: 2, mob: 10, burst: 8, counters: ['Khufra','Kaja','Minsitthar'], synergies: ['Angela','Mathilda','Floryn'] },
+      { name: 'Hayabusa', role: 'Jungle', dmg: 'Phys', tier: 'S+', wr: 0.53, prio: 92, banScore: 90, cc: 2, tank: 2, mob: 9, burst: 9, counters: ['Kaja','Franco','Saber'], synergies: ['Mathilda','Novaria','Tigreal'] },
+      { name: 'Suyou', role: 'Jungle', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 89, banScore: 85, cc: 5, tank: 5, mob: 8, burst: 8, counters: ['Phoveus','Khufra'], synergies: ['Mathilda','Angela'] },
+      { name: 'Julian', role: 'Jungle', dmg: 'Mag', tier: 'S', wr: 0.52, prio: 84, banScore: 76, cc: 6, tank: 4, mob: 7, burst: 8, counters: ['Radiant','Baxia','Khufra'], synergies: ['Tigreal','Ruby'] },
+      { name: 'Baxia', role: 'Jungle', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 74, banScore: 60, cc: 5, tank: 9, mob: 7, burst: 3, counters: ['Karrie','Lunox'], synergies: ['Novaria','Harith'] },
+      { name: 'Fredrinn', role: 'Jungle', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 72, banScore: 55, cc: 8, tank: 10, mob: 4, burst: 4, counters: ['Karrie','Valir','Lunox'], synergies: ['Angela','Estes','Pharsa'] },
+      { name: 'Zhuxin', role: 'Mid', dmg: 'Mag', tier: 'S+', wr: 0.54, prio: 94, banScore: 95, cc: 9, tank: 3, mob: 5, burst: 6, counters: ['Hayabusa','Fanny','Helcurt'], synergies: ['Tigreal','Hylos','Terizla'] },
+      { name: 'Novaria', role: 'Mid', dmg: 'Mag', tier: 'S', wr: 0.50, prio: 83, banScore: 75, cc: 3, tank: 2, mob: 7, burst: 8, counters: ['Ling','Fanny'], synergies: ['Beatrix','Hayabusa'] },
+      { name: 'Vexana', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 78, banScore: 62, cc: 8, tank: 3, mob: 3, burst: 8, counters: ['Ling','Hayabusa'], synergies: ['Tigreal','Hylos','Terizla'] },
+      { name: 'Pharsa', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 76, banScore: 58, cc: 4, tank: 2, mob: 7, burst: 9, counters: ['Kadita','Chou'], synergies: ['Fredrinn','Tigreal'] },
+      { name: 'Valentina', role: 'Mid', dmg: 'Mag', tier: 'S', wr: 0.50, prio: 85, banScore: 78, cc: 6, tank: 4, mob: 8, burst: 7, counters: ['Yve'], synergies: ['Mathilda','Harith'] },
+      { name: 'Harith', role: 'Gold', dmg: 'Mag', tier: 'S+', wr: 0.54, prio: 91, banScore: 88, cc: 2, tank: 4, mob: 9, burst: 7, counters: ['Minsitthar','Khufra','Phoveus'], synergies: ['Mathilda','Angela','Hylos'] },
+      { name: 'Claude', role: 'Gold', dmg: 'Phys', tier: 'S', wr: 0.51, prio: 84, banScore: 72, cc: 1, tank: 2, mob: 9, burst: 6, counters: ['Belerick','Irithel','Franco'], synergies: ['Mathilda','Hylos','Tigreal'] },
+      { name: 'Karrie', role: 'Gold', dmg: 'True', tier: 'A', wr: 0.51, prio: 77, banScore: 64, cc: 2, tank: 3, mob: 6, burst: 6, counters: ['Pharsa','Claude'], synergies: ['Estes','Tigreal'] },
+      { name: 'Beatrix', role: 'Gold', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 76, banScore: 54, cc: 1, tank: 2, mob: 6, burst: 9, counters: ['Hayabusa','Natalia'], synergies: ['Novaria','Hylos'] },
+      { name: 'Moskov', role: 'Gold', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 82, banScore: 74, cc: 6, tank: 2, mob: 8, burst: 7, counters: ['Belerick','Khufra'], synergies: ['Tigreal','Ruby'] },
+      { name: 'Granger', role: 'Gold', dmg: 'Phys', tier: 'S+', wr: 0.53, prio: 90, banScore: 86, cc: 1, tank: 2, mob: 8, burst: 9, counters: ['Ling','Fanny','Belerick'], synergies: ['Mathilda','Hylos'] },
+      { name: 'Hylos', role: 'Roam', dmg: 'Mag', tier: 'S+', wr: 0.55, prio: 92, banScore: 89, cc: 7, tank: 10, mob: 5, burst: 3, counters: ['Karrie','Valir','Lunox'], synergies: ['Zhuxin','Harith','Granger'] },
+      { name: 'Mathilda', role: 'Roam', dmg: 'Mag', tier: 'S+', wr: 0.53, prio: 93, banScore: 88, cc: 4, tank: 6, mob: 10, burst: 5, counters: ['Minsitthar','Khufra'], synergies: ['Harith','Hayabusa','Suyou','Ling'] },
+      { name: 'Tigreal', role: 'Roam', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 82, banScore: 74, cc: 10, tank: 9, mob: 4, burst: 2, counters: ['Diggie','Valir'], synergies: ['Zhuxin','Vexana','Pharsa'] },
+      { name: 'Khufra', role: 'Roam', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 81, banScore: 70, cc: 9, tank: 9, mob: 6, burst: 3, counters: ['Diggie','Valir'], synergies: ['Pharsa','Claude'] },
+      { name: 'Angela', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 78, banScore: 68, cc: 5, tank: 3, mob: 6, burst: 3, counters: ['Baxia','Esmeralda'], synergies: ['Ling','Fanny','Harith','Fredrinn'] },
+      { name: 'Diggie', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.54, prio: 79, banScore: 76, cc: 5, tank: 3, mob: 4, burst: 5, counters: ['Helcurt','Natalia'], synergies: ['Claude','Granger'] },
+      { name: 'Estes', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.53, prio: 76, banScore: 74, cc: 2, tank: 4, mob: 2, burst: 1, counters: ['Baxia','Luo Yi'], synergies: ['Fredrinn','Karrie','Terizla'] },
+      { name: 'Terizla', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 86, banScore: 72, cc: 9, tank: 9, mob: 3, burst: 6, counters: ['Valir','X.Borg','Cici'], synergies: ['Zhuxin','Vexana','Estes'] },
+      { name: 'Arlott', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 84, banScore: 75, cc: 8, tank: 7, mob: 8, burst: 7, counters: ['Minsitthar','Phoveus'], synergies: ['Tigreal','Ruby','Mathilda'] },
+      { name: 'Phoveus', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.53, prio: 85, banScore: 79, cc: 5, tank: 8, mob: 7, burst: 6, counters: ['Esmeralda','Karrie'], synergies: ['Mathilda','Harith'] },
+      { name: 'Ruby', role: 'EXP', dmg: 'Phys', tier: 'S', wr: 0.52, prio: 83, banScore: 70, cc: 9, tank: 8, mob: 6, burst: 4, counters: ['Baxia','Phoveus'], synergies: ['Vexana','Claude','Julian'] },
+      { name: 'Edith', role: 'EXP', dmg: 'Hybrid', tier: 'A', wr: 0.52, prio: 78, banScore: 60, cc: 8, tank: 9, mob: 4, burst: 7, counters: ['Karrie','Valir'], synergies: ['Angela','Novaria'] },
+      { name: 'Cici', role: 'EXP', dmg: 'Phys', tier: 'A', wr: 0.51, prio: 76, banScore: 52, cc: 3, tank: 6, mob: 8, burst: 5, counters: ['Hayabusa','Phoveus'], synergies: ['Hylos','Zhuxin'] },
+      { name: 'Minsitthar', role: 'EXP', dmg: 'Phys', tier: 'A', wr: 0.52, prio: 74, banScore: 58, cc: 8, tank: 7, mob: 4, burst: 5, counters: ['Terizla','Pharsa'], synergies: ['Zhuxin','Claude'] },
+      { name: 'Kaja', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.50, prio: 72, banScore: 55, cc: 8, tank: 6, mob: 6, burst: 5, counters: ['Diggie'], synergies: ['Hayabusa','Novaria'] },
+      { name: 'Franco', role: 'Roam', dmg: 'Phys', tier: 'A', wr: 0.50, prio: 73, banScore: 52, cc: 9, tank: 7, mob: 3, burst: 3, counters: ['Diggie','Hylos'], synergies: ['Novaria','Beatrix'] },
+      { name: 'Valir', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.52, prio: 74, banScore: 56, cc: 8, tank: 3, mob: 3, burst: 6, counters: ['Fanny','Ling'], synergies: ['Claude','Granger'] },
+      { name: 'Lunox', role: 'Mid', dmg: 'Mag', tier: 'A', wr: 0.51, prio: 76, banScore: 60, cc: 2, tank: 3, mob: 6, burst: 9, counters: ['Hayabusa','Franco'], synergies: ['Tigreal','Ruby'] },
+      { name: 'Belerick', role: 'Roam', dmg: 'Mag', tier: 'A', wr: 0.54, prio: 77, banScore: 66, cc: 8, tank: 10, mob: 3, burst: 3, counters: ['Karrie','Valir'], synergies: ['Zhuxin','Vexana'] }
+    ];
+
+    const COMPS = [
+      { id: 'dive', name: 'High-Mobility Dive', heroes: ['Mathilda','Harith','Suyou','Arlott','Novaria'], note: 'Dominates pickoffs and fast rotations.' },
+      { id: 'wombo', name: 'Zone & Wombo Combo', heroes: ['Hylos','Zhuxin','Terizla','Granger','Hayabusa'], note: 'Massive zone control around Lord & Turtle.' },
+      { id: 'ube', name: 'Front-to-Back Sustain', heroes: ['Estes','Fredrinn','Terizla','Karrie','Vexana'], note: 'Hard to burst down; melts tanky comps.' }
+    ];
+
+    const SEQUENCES = {
+      mpl: [
+        { type:'ban', side:'blue', idx:0 }, { type:'ban', side:'red', idx:0 },
+        { type:'ban', side:'blue', idx:1 }, { type:'ban', side:'red', idx:1 },
+        { type:'ban', side:'blue', idx:2 }, { type:'ban', side:'red', idx:2 },
+        { type:'pick', side:'blue', idx:0 },
+        { type:'pick', side:'red', idx:0 }, { type:'pick', side:'red', idx:1 },
+        { type:'pick', side:'blue', idx:1 }, { type:'pick', side:'blue', idx:2 },
+        { type:'pick', side:'red', idx:2 },
+        { type:'ban', side:'red', idx:3 }, { type:'ban', side:'blue', idx:3 },
+        { type:'ban', side:'red', idx:4 }, { type:'ban', side:'blue', idx:4 },
+        { type:'pick', side:'red', idx:3 },
+        { type:'pick', side:'blue', idx:3 }, { type:'pick', side:'blue', idx:4 },
+        { type:'pick', side:'red', idx:4 }
+      ],
+      ranked: [
+        { type:'ban', side:'blue', idx:0 }, { type:'ban', side:'red', idx:0 },
+        { type:'ban', side:'blue', idx:1 }, { type:'ban', side:'red', idx:1 },
+        { type:'ban', side:'blue', idx:2 }, { type:'ban', side:'red', idx:2 },
+        { type:'pick', side:'blue', idx:0 },
+        { type:'pick', side:'red', idx:0 }, { type:'pick', side:'red', idx:1 },
+        { type:'pick', side:'blue', idx:1 }, { type:'pick', side:'blue', idx:2 },
+        { type:'pick', side:'red', idx:2 }, { type:'pick', side:'red', idx:3 },
+        { type:'pick', side:'blue', idx:3 }, { type:'pick', side:'blue', idx:4 },
+        { type:'pick', side:'red', idx:4 }
+      ]
+    };
+
+    let mode = 'mpl';
+    let mySide = 'blue';
+    let pinnedCompId = null;
+    let state = emptyState();
+
+    function emptyState() {
+      const banCount = mode === 'mpl' ? 5 : 3;
+      return {
+        blueBans: Array(banCount).fill(null),
+        redBans: Array(banCount).fill(null),
+        bluePicks: Array(5).fill(null),
+        redPicks: Array(5).fill(null),
+      };
+    }
+
+    function changeMode(val) {
+      mode = val;
+      resetDraft();
+    }
+
+    function resetDraft() {
+      state = emptyState();
+      render();
+    }
+
+    function toggleMySide() {
+      mySide = mySide === 'blue' ? 'red' : 'blue';
+      document.getElementById('mySideBtn').textContent = 'My Side: ' + (mySide === 'blue' ? 'Blue' : 'Red');
+      render();
+    }
+
+    function getCurrentStep() {
+      const seq = SEQUENCES[mode];
+      for (const s of seq) {
+        const arr = s.type === 'ban' ? state[s.side + 'Bans'] : state[s.side + 'Picks'];
+        if (!arr[s.idx]) return s;
+      }
+      return null;
+    }
+
+    function getUsedSet() {
+      return new Set([...state.blueBans, ...state.redBans, ...state.bluePicks, ...state.redPicks].filter(Boolean));
+    }
+
+    function assignHero(heroName) {
+      const step = getCurrentStep();
+      if (!step) return;
+      if (getUsedSet().has(heroName)) return;
+      const arr = step.type === 'ban' ? state[step.side + 'Bans'] : state[step.side + 'Picks'];
+      arr[step.idx] = heroName;
+      render();
+    }
+
+    function clearSlot(type, side, idx) {
+      const arr = type === 'ban' ? state[side + 'Bans'] : state[side + 'Picks'];
+      if (arr[idx]) {
+        arr[idx] = null;
+        render();
+      }
+    }
+
+    function getHero(name) {
+      return HEROES.find(h => h.name === name);
+    }
+
+    function getRecommendations() {
+      const step = getCurrentStep();
+      if (!step) return [];
+      const used = getUsedSet();
+      const side = step.side;
+      const opp = side === 'blue' ? 'red' : 'blue';
+      const allies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      const allyRoles = new Set(allies.map(h => h.role));
+      const pinned = COMPS.find(c => c.id === pinnedCompId);
+
+      return HEROES.filter(h => !used.has(h.name)).map(h => {
+        if (step.type === 'ban') {
+          let score = h.banScore + h.prio * 0.4;
+          let reason = `High meta ban priority (${Math.round(h.wr * 100)}% WR)`;
+          for (const a of allies) {
+            if (a.counters.includes(h.name)) {
+              score += 24;
+              reason = `Counters your ${a.name}`;
+            }
+          }
+          return { hero: h, score, tag: 'BAN', reason };
+        }
+
+        let score = h.prio;
+        let tag = 'PRIO';
+        let reasons = [`${h.tier} tier ${h.role}`];
+
+        if (!allyRoles.has(h.role)) score += 14;
+        else score -= 22;
+
+        // Counter enemy picks
+        let counterHits = [];
+        for (const e of enemies) {
+          if (e.counters.includes(h.name)) {
+            score += 28;
+            counterHits.push(e.name);
+          }
+        }
+        if (counterHits.length) {
+          tag = 'COUNTER';
+          reasons.unshift(`Counters ${counterHits.join(', ')}`);
+        }
+
+        // Synergy with allies
+        let synHits = [];
+        for (const a of allies) {
+          if (a.synergies.includes(h.name) || h.synergies.includes(a.name)) {
+            score += 18;
+            synHits.push(a.name);
+          }
+        }
+        if (synHits.length && !counterHits.length) {
+          tag = 'SYNERGY';
+          reasons.unshift(`Pairs with ${synHits.join(', ')}`);
+        }
+
+        // Deny pick if hero synergizes strongly with enemy
+        for (const e of enemies) {
+          if (e.synergies.includes(h.name)) {
+            score += 12;
+            if (!counterHits.length && !synHits.length) {
+              tag = 'DENY';
+              reasons.unshift(`Denies ${e.name} combo`);
+            }
+          }
+        }
+
+        // Pinned comp bonus
+        if (pinned && pinned.heroes.includes(h.name)) {
+          score += 20;
+          reasons.unshift(`In pinned comp`);
+        }
+
+        return { hero: h, score: Math.round(score), tag, reason: reasons.slice(0, 2).join(' • ') };
+      }).sort((a, b) => b.score - a.score).slice(0, 8);
+    }
+
+    function renderBoard() {
+      const step = getCurrentStep();
+      const tb = document.getElementById('turnBadge');
+      if (!step) {
+        tb.textContent = 'DRAFT COMPLETE';
+        tb.className = 'turn-badge';
+      } else {
+        tb.textContent = `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}`;
+        tb.className = `turn-badge ${step.side}`;
+      }
+
+      document.getElementById('blueBans').innerHTML = state.blueBans.map((b, i) => {
+        const active = step && step.type === 'ban' && step.side === 'blue' && step.idx === i;
+        return `<div class="ban-slot blue ${b?'filled':''} ${active?'active-slot':''}" onclick="clearSlot('ban','blue',${i})">${b || 'BAN'}</div>`;
+      }).join('');
+
+      document.getElementById('redBans').innerHTML = state.redBans.map((b, i) => {
+        const active = step && step.type === 'ban' && step.side === 'red' && step.idx === i;
+        return `<div class="ban-slot red ${b?'filled':''} ${active?'active-slot':''}" onclick="clearSlot('ban','red',${i})">${b || 'BAN'}</div>`;
+      }).join('');
+
+      ['blue', 'red'].forEach(side => {
+        const picks = state[side + 'Picks'];
+        document.getElementById(side + 'Count').textContent = `${picks.filter(Boolean).length}/5`;
+        document.getElementById(side + 'Picks').innerHTML = picks.map((p, i) => {
+          const active = step && step.type === 'pick' && step.side === side && step.idx === i;
+          const h = p ? getHero(p) : null;
+          return `<div class="slot ${side} ${active?'active-slot':''}" onclick="clearSlot('pick','${side}',${i})">
+            <div>
+              <div class="slot-name">${h ? h.name : '—'}</div>
+              <div class="slot-sub">${h ? h.role + ' • ' + h.dmg : 'Slot ' + (i+1)}</div>
+            </div>
+            ${h ? `<span class="slot-tag">${h.tier}</span>` : ''}
+          </div>`;
+        }).join('');
+      });
+    }
+
+    function renderCoach() {
+      const recs = getRecommendations();
+      const strip = document.getElementById('coachStrip');
+      const detail = document.getElementById('coachDetail');
+      if (!recs.length) {
+        strip.innerHTML = `<div class="rec-card"><div class="rec-name">Draft Complete</div><div class="rec-reason">Check the Analytics tab for team comparison.</div></div>`;
+        detail.innerHTML = '<p style="font-size:12px;color:var(--muted);">Draft is complete.</p>';
+        return;
+      }
+
+      strip.innerHTML = recs.map(r => `
+        <div class="rec-card" onclick="assignHero('${r.hero.name}')">
+          <div class="rec-top">
+            <span class="rec-name">${r.hero.name}</span>
+            <span class="rec-badge ${r.tag}">${r.tag}</span>
+          </div>
+          <div class="rec-reason">${r.reason}</div>
+          <div class="rec-meta">${r.hero.role} • ${Math.round(r.hero.wr*100)}% WR • Score ${r.score}</div>
+        </div>
+      `).join('');
+
+      detail.innerHTML = recs.map(r => `
+        <div class="comp-item" onclick="assignHero('${r.hero.name}')" style="cursor:pointer;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${r.hero.name} (${r.hero.role})</strong>
+            <span class="rec-badge ${r.tag}">${r.tag} • ${r.score}</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px;">${r.reason}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderPool() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const role = document.getElementById('roleFilter').value;
+      const used = getUsedSet();
+      const list = HEROES.filter(h => (role === 'ALL' || h.role === role) && h.name.toLowerCase().includes(q));
+      document.getElementById('heroGrid').innerHTML = list.map(h => `
+        <div class="hero-tile ${used.has(h.name)?'used':''}" onclick="assignHero('${h.name}')">
+          <div class="h-name">${h.name}</div>
+          <div class="h-role">${h.role}</div>
+          <div class="h-tier">${h.tier} • ${Math.round(h.wr*100)}%</div>
+        </div>
+      `).join('');
+    }
+
+    function renderAnalytics() {
+      const blue = state.bluePicks.filter(Boolean).map(getHero).filter(Boolean);
+      const red = state.redPicks.filter(Boolean).map(getHero).filter(Boolean);
+      const sum = (arr, k) => arr.reduce((a, b) => a + (b[k] || 0), 0);
+      const metrics = [
+        ['Crowd Control', 'cc'],
+        ['Frontline / Tank', 'tank'],
+        ['Mobility', 'mob'],
+        ['Burst Damage', 'burst']
+      ];
+      document.getElementById('analyticsPanel').innerHTML = metrics.map(([label, key]) => {
+        const bv = sum(blue, key);
+        const rv = sum(red, key);
+        const total = Math.max(1, bv + rv);
+        return `<div class="bar-row">
+          <div class="bar-label"><span style="color:var(--blue)">${bv}</span><strong>${label}</strong><span style="color:var(--red)">${rv}</span></div>
+          <div class="bar-track">
+            <div class="bar-blue" style="width:${(bv/total)*100}%"></div>
+            <div class="bar-red" style="width:${(rv/total)*100}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderComps() {
+      document.getElementById('compsList').innerHTML = COMPS.map(c => `
+        <div class="comp-item ${pinnedCompId===c.id?'pinned':''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${c.name}</strong>
+            <button onclick="pinComp('${c.id}')" class="${pinnedCompId===c.id?'primary':''}" style="padding:3px 8px;font-size:10px;">
+              ${pinnedCompId===c.id?'Pinned':'Pin'}
+            </button>
+          </div>
+          <div style="font-size:11px;color:var(--blue);margin:4px 0;">${c.heroes.join(' • ')}</div>
+          <div style="font-size:11px;color:var(--muted);">${c.note}</div>
+        </div>
+      `).join('');
+    }
+
+    function pinComp(id) {
+      pinnedCompId = pinnedCompId === id ? null : id;
+      render();
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('.bottom-nav button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function render() {
+      renderBoard();
+      renderCoach();
+      renderPool();
+      renderAnalytics();
+      renderComps();
+    }
+
+    async function syncLiveMeta(force = false) {
+      const dot = document.getElementById('statusDot');
+      const txt = document.getElementById('statusText');
+      try {
+        txt.textContent = 'Syncing live stats...';
+        const res = await fetch('/api/meta' + (force ? '?refresh=true' : ''));
+        if (!res.ok) throw new Error('Offline');
+        const data = await res.json();
+        const list = data.heroes?.length ? data.heroes : (data.fallback?.data || []);
+        let updated = 0;
+        list.forEach(live => {
+          const hero = HEROES.find(h => h.name.toLowerCase() === (live.name || live.hero)?.toLowerCase());
+          if (!hero) return;
+          if (live.winRate != null) hero.wr = live.winRate;
+          if (live.banRate != null) hero.banScore = Math.round(live.banRate * 100);
+          if (live.pickRate != null) hero.prio = Math.min(100, Math.round(live.pickRate * 100 + hero.banScore * 0.5));
+          if (live.tier) hero.tier = live.tier;
+          if (live.counters?.length) hero.counters = live.counters;
+          updated++;
+        });
+        if (updated > 0) {
+          dot.classList.add('live');
+          txt.textContent = `Live meta synced (${updated} heroes)`;
+        } else {
+          txt.textContent = 'Using bundled meta snapshot';
+        }
+        render();
+      } catch {
+        dot.classList.remove('live');
+        txt.textContent = 'Using bundled meta (offline)';
+      }
+    }
+
+    render();
+    syncLiveMeta();
+  </script>
+</body>
+</html>
