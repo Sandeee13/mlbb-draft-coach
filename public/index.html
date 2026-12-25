@@ -1699,6 +1699,12 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         return { lane, hero, alt, drop, loss, risk, open, urgency: risk * (1 + loss) * 4 + loss * 0.4 - exposure };
       }).sort((a, b) => b.urgency - a.urgency);
 
+      // Order: heroes the enemy is likely to take, then strong flex picks (they hide our lanes), then the rest.
+      const openOurs = ALL_ROLES.filter(r => !best.lockedRoles.has(r));
+      items.forEach(x => { x.flex = ['SS', 'S+'].includes(x.hero.tier) && getHero(x.hero.name).viableRoles.filter(r => openOurs.includes(r)).length >= 2; });
+      const group = x => x.risk >= 0.3 ? 0 : (x.flex ? 1 : 2);
+      items.sort((a, b) => group(a) - group(b));
+
       // With the last pick, hold the lane where the right answer depends most on who they put there.
       let save = null;
       if (win.haveLast && items.length > win.picksNow) {
@@ -1714,8 +1720,152 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
         if (save) { items.splice(items.indexOf(save), 1); items.push(save); }
       }
+      // Denial: take a hero the enemy wants, but only if it also works in one of our open lanes.
+      const deny = win.enemyActs ? findDenial(items, team, predicted, win, enemies) : null;
+      if (deny && !(items[0] && items[0].risk >= deny.risk)) {
+        const i = items.findIndex(x => x.lane === deny.lane);
+        if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
+        items.unshift(deny);
+      }
       planCache = { items, save, win, enemies, enemyInfo };
       return planCache;
+    }
+
+    // --- DRAFT FRAMEWORK ---
+    // Every pick serves a purpose, keeps options open, and the five need a clear way to win.
+    // Weights follow the hierarchy: meta > comfort > synergy > composition > counter > flexibility.
+    const FW_WEIGHTS = { meta: 30, comfort: 24, synergy: 18, comp: 14, counter: 9, flex: 5 };
+    // Final two picks: exploit matchups and fill what is missing; hiding lanes no longer matters much.
+    const FW_LATE = { meta: 26, comfort: 22, synergy: 16, comp: 18, counter: 17, flex: 1 };
+    const count = (t, f) => t.filter(f).length;
+    const sumOf = (t, f) => t.reduce((a, h) => a + (f(h) || 0), 0);
+    // [name, what it means, is it covered]
+    const COMP_NEEDS = [
+      ['Frontline', 'absorb pressure', t => hasTank(t)],
+      ['Engage', 'start fights', t => sumOf(t, h => h.engage?.primary) >= 1],
+      ['Follow-up', 'damage after the engage', t => sumOf(t, h => h.engage?.follow) >= 2],
+      ['Crowd control', 'lockdown', t => sumOf(t, h => h.cc) >= 14],
+      ['Damage mix', 'physical and magic', t => t.some(h => h.dmg === 'Phys') && t.some(h => h.dmg === 'Mag')],
+      ['Backline access', 'reach their carries', t => t.some(h => h.eTraits?.includes('dive_backline'))],
+      ['Peel', 'protect our carries', t => sumOf(t, h => h.engage?.disengage) >= 1],
+      ['Objective control', 'Turtle and Lord', t => t.length > 0 && sumOf(t, h => (h.phase?.early || 3) + (h.phase?.mid || 3)) / (2 * t.length) >= 3.3],
+      ['Wave clear', 'defend and siege', t => count(t, h => h.dmg === 'Mag' || h.sec === 'Marksman' || h.role === 'Gold') >= 2],
+      ['Map pressure', 'side-lane threat', t => t.some(h => (h.ident?.sp || 0) >= 4)]
+    ];
+    function winCondition(t) {
+      if (!t.length) return { name: 'Not set', how: 'Pick to shape it' };
+      const sh = analyzeTeamShape(t);
+      const options = [
+        [count(t, h => (h.ident?.sp || 0) >= 4) >= 2, 'Split-push', 'Pressure side lanes and force them to rotate'],
+        [count(t, h => h.eTraits?.includes('dive_backline')) >= 2, 'Dive', 'Reach and delete their backline'],
+        [sh.tf >= 4, 'Teamfight', 'Force grouped fights off your engage'],
+        [sh.po >= 4, 'Pick-off', 'Catch someone alone before the big fight'],
+        [sh.early >= 4, 'Early aggression', 'Win early skirmishes and objectives'],
+        [t.some(h => h.sec === 'Marksman') && sh.diseng >= 2, 'Protect the carry', 'Keep your marksman alive and hitting'],
+        [sh.late >= 4, 'Scaling', 'Survive early, win late fights']
+      ];
+      const hit = options.find(o => o[0]);
+      return hit ? { name: hit[1], how: hit[2] } : { name: 'Unclear', how: 'No defined way to win yet' };
+    }
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    function frameworkScore(h, team, enemies, side = mySide) {
+      const others = team.filter(x => x.name !== h.name);
+      const open = 5 - others.length;
+      const w = open <= 2 ? FW_LATE : FW_WEIGHTS;
+      const set = side === mySide ? comfortOf(side, h) : 2;
+      const missing = COMP_NEEDS.filter(n => !n[2](others));
+      const adds = missing.filter(n => n[2]([...others, h])).map(n => n[0]);
+      const beats = enemies.filter(e => counterWeight(h, e) > 0);
+      const losesTo = enemies.filter(e => counterWeight(e, h) > 0);
+      const nuance = enemies.length ? evaluateCompCounters(h, enemies, others) : { score: 0, hits: [] };
+      const pairs = others.filter(a => synWeight(a, h) > 0).sort((a, b) => synWeight(b, h) - synWeight(a, h));
+      const parts = {
+        meta: clamp01((getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0)) / 90),
+        comfort: set === 3 ? 1 : set === 1 ? 0 : side !== mySide ? 0.5 : PLAYER_ORDER[h.name] ? 0.9 : TEAM_ROLES[h.name] ? 0.7 : 0.3,
+        synergy: clamp01(sumOf(others, a => synWeight(a, h)) / 40),
+        comp: clamp01(adds.length / 3),
+        // Team-wide counters count as much as 1v1s, so one good matchup never carries a pick.
+        counter: clamp01(0.4 + (sumOf(enemies, e => counterWeight(h, e) - counterWeight(e, h))) / 120 + nuance.score / 80),
+        flex: getHero(h.name).viableRoles.length >= 2 ? 1 : 0
+      };
+      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0);
+      return { total, parts, adds, beats, losesTo, pairs, nuance };
+    }
+    // What a suggested pick is for, and where it is weak.
+    function draftCard(h, team, enemies) {
+      const f = frameworkScore(h, team, enemies);
+      const open = openCounters(h, mySide).slice(0, 2);
+      const purpose = f.adds.length ? `Adds ${f.adds.slice(0, 2).join(' and ').toLowerCase()}` : f.parts.meta >= 0.7 ? 'Secures a priority hero' : f.parts.flex ? 'Keeps lanes hidden' : 'Comfort pick';
+      return {
+        purpose,
+        synergy: f.pairs.length ? `Pairs with ${names(f.pairs.slice(0, 2))}` : 'No listed pairing yet',
+        matchup: f.beats.length ? `Good into ${names(f.beats.slice(0, 2))}` : f.nuance.hits[0] ? f.nuance.hits[0].short : 'No edge yet',
+        weakness: f.losesTo.length ? `Loses to ${names(f.losesTo.slice(0, 2))}` : open.length ? `${names(open)} can still answer it` : 'No listed counter open'
+      };
+    }
+    function buildFrameworkHtml() {
+      const team = ALL_ROLES.map(r => currentBestComp?.byRole[r]).filter(Boolean);
+      if (!team.length) return '';
+      const enemies = picksOf(otherSide(mySide));
+      const locked = new Set(picksOf(mySide).map(h => h.name));
+      const sh = analyzeTeamShape(team), win = winCondition(team);
+      const covered = COMP_NEEDS.map(n => [n, n[2](team)]);
+      const has = k => covered.find(c => c[0][0] === k)[1];
+      const who = f => { const l = team.filter(f); return l.length ? names(l.slice(0, 3)) : ''; };
+      const row = (q, a, ok) => `<div class="audit-item ${ok ? 'info' : 'warn'}" style="margin-bottom:4px;font-size:12px;padding:5px 8px;"><strong>${q}</strong> ${escHtml(a)}</div>`;
+      const q = (ask, names_, gap) => row(ask, names_ || gap, Boolean(names_));
+      const foe = enemies.length ? analyzeTeamShape(enemies) : null;
+      const later = (mine, theirs) => !foe ? 'Waiting for enemy picks' : mine > theirs + 0.2 ? 'You' : theirs > mine + 0.2 ? 'Enemy' : 'Even';
+      const cards = team.filter(h => !locked.has(h.name)).map(h => {
+        const c = draftCard(h, team, enemies);
+        return `<div class="list-item"><strong>${escHtml(h.name)}</strong><div style="font-size:12px;color:#cbd5e1;">Purpose: ${escHtml(c.purpose)}<br>Synergy: ${escHtml(c.synergy)}<br>Matchup: ${escHtml(c.matchup)}<br>Weakness: ${escHtml(c.weakness)}</div></div>`;
+      }).join('');
+      return `<div style="margin-bottom:12px;">
+        <div class="section-head" style="margin-top:0;"><h2>Win condition: ${escHtml(win.name)}</h2></div>
+        <div style="font-size:12.5px;margin-bottom:8px;">${escHtml(win.how)}</div>
+        ${row(`Covered ${covered.filter(c => c[1]).length}/10.`, covered.some(c => !c[1]) ? `Missing: ${covered.filter(c => !c[1]).map(c => `${c[0][0]} (${c[0][1]})`).join(', ')}` : 'Nothing missing', covered.every(c => c[1]))}
+        <div class="section-head"><h2>Final check</h2><span>Planned five</span></div>
+        ${q('How do we initiate?', who(h => h.engage?.primary), 'No reliable engage')}
+        ${q('Their frontline?', who(h => h.role === 'Gold' || (h.cTools?.tank_melter || 0) >= 2), 'No clear tank damage')}
+        ${q('Their backline?', who(h => h.eTraits?.includes('dive_backline')), 'No dive; rely on picks')}
+        ${q('Protect carries?', who(h => h.engage?.disengage), 'No peel')}
+        ${row('Early objectives?', later(sh.early, foe?.early), has('Objective control'))}
+        ${row('Prolonged fights?', who(h => (h.tank || 0) >= 7) ? `Durable: ${who(h => (h.tank || 0) >= 7)}` : 'Too fragile to extend', Boolean(who(h => (h.tank || 0) >= 7)))}
+        ${row('Late game?', later(sh.late, foe?.late), !foe || sh.late + 0.2 >= foe.late)}
+        ${q('If we fall behind?', has('Wave clear') ? `Defend with wave clear${has('Peel') ? ' and peel' : ''}` : '', 'Little to stall with')}
+        ${q('Can we execute it?', team.every(h => TEAM_ROLES[h.name] && comfortOf(mySide, h) > 1) ? 'All in your pool' : '', `Check comfort: ${names(team.filter(h => !TEAM_ROLES[h.name] || comfortOf(mySide, h) === 1))}`)}
+        ${cards ? `<div class="section-head"><h2>Why each pick</h2></div>${cards}` : ''}
+      </div>`;
+    }
+
+    // --- DENIAL PICKS ---
+    const DENY_MAX_COST = 2;     // most odds points we give up compared with the planned hero
+    const DENY_MIN_RISK = 0.2;   // enemy must be this likely to get the hero before our next turn
+    function findDenial(items, team, predicted, win, enemies) {
+      const planned = new Set(team.map(h => h.name));
+      const allies = picksOf(mySide);
+      const odds = t => evaluateTeamOdds(t, enemies).winOdds;
+      let best = null;
+      for (const x of predicted.list.slice(0, 6)) {
+        const name = x.hero.name;
+        // Skip planned heroes (already handled) and picks with their own team conditions.
+        if (planned.has(name) || ['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(name)) continue;
+        const risk = 1 - Math.pow(1 - x.p, win.enemyActs);
+        if (risk < DENY_MIN_RISK) continue;
+        const counters = allies.filter(a => counterWeight(x.hero, getHero(a)) > 0);
+        const pairs = enemies.filter(e => synWeight(x.hero, e) >= 13).map(e => e.name);
+        for (const item of items) {
+          const hero = item.hero.name !== 'Yu Zhong' && candidatesFor(mySide, item.lane, getUsed()).find(h => h.name === name);
+          if (!hero) continue;
+          const swapped = team.map(t => t.name === item.hero.name ? hero : t);
+          if (!hasTank(swapped)) continue;
+          const cost = Math.round((odds(team) - odds(swapped)) * 10) / 10;
+          if (cost > DENY_MAX_COST) continue;
+          const score = risk * (10 + counters.length * 4 + pairs.length * 3) - Math.max(0, cost);
+          if (!best || score > best.score) best = { lane: item.lane, hero, alt: item.hero, drop: 0, loss: 0, risk, open: openCounters(hero, mySide), flex: false, deny: { cost, counters, pairs }, score };
+        }
+      }
+      return best;
     }
 
     // --- DYNAMIC GOAL COMP OPTIMIZER (Flex-Aware + Leverage-First + 2-Pass Swap Upgrades!) ---
@@ -1842,6 +1992,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (role && h.role !== role) score -= 2;
         if (role) score += laneEdge(role, h) * 8;
 
+        // The draft framework is the foundation; the matchup detail above only fine-tunes it.
+        const fw = frameworkScore(h, curTeam, curEnemies, side);
+        score = fw.total + score * 0.15;
+
         return { score, reason: reasons.slice(0, 2).join(' • ') || (h.viableRoles?.length > 1 ? 'flex fit' : (h.tier ? `${h.tier} tier` : 'fit')) };
       };
 
@@ -1926,7 +2080,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const lockedRolesSet = new Set(Object.keys(lockedAssign));
         const unlockedRoles = ALL_ROLES.filter(r => !lockedRolesSet.has(r) && byRole[r] && !coreSeats.some(c => c.lane === r));
 
-        const tieWeight = counterMode ? 0.01 : 0.045;
+        const tieWeight = counterMode ? 0.12 : 0.15;
         const maxPasses = counterMode ? 6 : 2;
         for (let pass = 0; pass < maxPasses; pass++) {
           let improved = false;
@@ -2233,6 +2387,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const curGoalOdds = activeGoal?.winOdds || 50;
 
       const scored = candidates.map(h => {
+        // Framework points dominate the pick score; see frameworkScore().
+        const fwBase = isBanStep ? 0 : frameworkScore(h, allies, enemies, side).total * 2;
         const meta = getMetaInfo(h);
         const assignedRole = !isBanStep ? (getLegalOpenRoleFor(allies, h) || h.role) : h.role;
         const isFlexSlot = !isBanStep && assignedRole !== h.role;
@@ -2298,9 +2454,13 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           }
           const fills = enemies.length && side === mySide ? (h.viableRoles || [h.role]).filter(r => enemyNeeds.includes(r)) : [];
 
+          // Every ban needs a purpose. A strong hero that threatens nothing of ours is a wasted ban.
+          const category = (engager || chips.some(c => c.cls === 'n')) ? 'Composition ban' : cBanTotal >= 16 ? 'Counter ban' : dHits.length ? 'Synergy ban' : 'Meta ban';
+          if (category === 'Meta ban' && !cBanTotal && !(h.br >= 0.3) && !(guess && guess.rank < 5)) score -= 20;
+
           const metaTxt = [h.tier ? `${h.tier} tier` : null, h.wr != null ? `${(h.wr*100).toFixed(1)}% WR` : null, h.br != null ? `${(h.br*100).toFixed(0)}% BR` : null].filter(Boolean).join(' • ');
           const whyBan = chips.find(c => c.cls === 'c')?.txt || chips.find(c => c.cls === 'n')?.txt || (guess && guess.rank < 10 ? 'Likely enemy pick' : metaTxt) || 'High threat ban';
-          const mainReason = fills.length ? `${whyBan} • they still need ${fills.join('/')}` : whyBan;
+          const mainReason = `${category}: ${fills.length ? `${whyBan} • they still need ${fills.join('/')}` : whyBan}`;
           const nuanceLine = (chips.find(c => c.cls === 'c') && chips.find(c => c.cls === 'n')) ? chips.find(c => c.cls === 'n').txt : '';
           return {
             hero: h, role: h.role, isFlexSlot: false, isFlexHero, score: Math.round(score),
@@ -2311,7 +2471,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
 
         // ---- PICK RECOMMENDATIONS (Meta-First Trifecta: Meta + Counter + Nuance!) ----
-        let score = meta.totalMeta * (isReactive ? 0.90 : 1.15);
+        let score = fwBase + meta.totalMeta * 0.25;
         let tag = 'PRIO';
         const reasons = [];
         const chips = [];
@@ -2704,7 +2864,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : (rest.length && rest[rest.length - 1].risk < 0.2 ? `${rest[rest.length - 1].hero.name} can wait` : '');
       const beats = enemies.filter(e => counterWeight(first.hero, e) > 0);
       const nuance = evaluateCompCounters(first.hero, enemies, picksOf(mySide)).hits[0];
-      const reason = first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
+      const why = first.deny && [first.deny.counters.length ? `it counters your ${first.deny.counters.slice(0, 2).join(', ')}` : '', first.deny.pairs.length ? `it pairs with their ${first.deny.pairs[0]}` : ''].filter(Boolean).join(' and ');
+      const reason = first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
+        : first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
+        : first.flex && openLanesFor(picksOf(mySide)).length > take.length ? `Flex pick (${getHero(first.hero.name).viableRoles.join(' or ')}): keeps your lanes hidden`
         : beats.length ? `Counters ${names(beats.slice(0, 2))}`
         : first.drop >= 1 && first.alt ? `Hard to replace: ${first.alt.name} is ${first.drop}% worse`
         : nuance ? nuance.short
@@ -2714,7 +2877,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : first.open.length ? `They can still answer with ${names(first.open.slice(0, 2))}`
         : (laneWarn || flexWarn);
       const head = `Take ${take.map(x => escHtml(x.hero.name)).join(' + ')}`;
-      show(head, `<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}`, warn, go(first.hero, 'Pick'));
+      const card = draftCard(first.hero, ALL_ROLES.map(r => currentBestComp.byRole[r]).filter(Boolean), enemies);
+      show(head, `<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, go(first.hero, 'Pick'));
     }
 
     // Longer version of the same read, on the Coach tab.
@@ -2848,7 +3012,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
 
       // Once the enemy has a pick, the Best vs Enemy comp goes on top and the team plan sits below it.
       const showBest = Boolean(currentBestComp?.counterMode);
-      coachGoalMount.innerHTML = (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
+      coachGoalMount.innerHTML = buildFrameworkHtml() + (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
 
       diffLogEl.innerHTML = goalDiffLog.length ? `<div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Comp Change History</div>

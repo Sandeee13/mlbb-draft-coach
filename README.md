@@ -1,5 +1,8 @@
 # MLBB Live Draft Coach v41
 
+- Draft framework: picks are scored by meta, comfort, synergy, composition, counter and flexibility, in that order (`FW_WEIGHTS`, `FW_LATE`). The Coach tab shows the win condition, 10 composition needs, a final check and the purpose of each pick. Bans are labelled by category.
+- Denial picks: a hero the enemy is likely to take is suggested if it fills an open lane for us and costs at most `DENY_MAX_COST` (2) odds points. It never replaces Yu Zhong.
+- Pick order: an open SS/S+ flex hero in the plan is taken before single-lane heroes, unless the enemy is likely to take one of those.
 - Ban suggestions no longer include our players' comfort heroes (`PLAYER_ORDER`) while Team pool is On.
 - With Atlas or Tigreal planned, Diggie is the first ban suggestion.
 
