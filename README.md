@@ -1,5 +1,7 @@
 # MLBB Live Draft Coach v41
 
+- Ixia needs a setter (`IXIA_SETTERS`: Atlas, Tigreal, Kaja). The pick call suggests her only after one is locked.
+- Against two or more enemy tanks, a tank shredder (`SHREDDERS`) is favoured. Single-target lockdown pairs with `FOCUS_DPS`.
 - M8 Wildcard meta (`M8_CONTEST`, `GOD_PICKS`): Kalea and Freya are taken or banned first; Freya takes EXP over Yu Zhong while open.
 - Look-ahead: simulates each candidate pick, the enemy's likely replies and our answer (`LA_REPLIES`, `LA_MARGIN`). Details are on the Coach tab.
 - Contested heroes (pick + ban rate 30%+) are taken first, flex ones ahead of all others. Enemy prediction ignores our comfort bonus.

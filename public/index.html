@@ -1411,6 +1411,19 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       };
     }
 
+    // --- MATCHUP NEEDS ---
+    // Against two or more tanks we want a real tank shredder.
+    const isBeefy = h => FRONTLINE.has(h.name) || h.name === 'Carmilla';
+    const tanksAhead = opp => opp.filter(isBeefy).length >= 2;
+    // Single-target lockdown sets up a single-target damage dealer.
+    const LOCKDOWN = new Set(['Kalea', 'Barats', 'Kaja', 'Franco']);
+    const FOCUS_DPS = new Set(['Karrie', 'Brody', 'Lesley']);
+    const focusPairs = team => team.some(h => LOCKDOWN.has(h.name)) && team.some(h => FOCUS_DPS.has(h.name));
+
+    // Ixia needs a setter who pulls or clumps enemies into her spread. She is never suggested without one.
+    const IXIA_SETTERS = new Set(['Atlas', 'Tigreal', 'Kaja']);
+    const hasSetter = team => team.some(h => IXIA_SETTERS.has(h.name));
+
     // Raw strength of one team against another. Both teams go through this same function.
     function scoreSide(team, opp) {
       let direct = 0, nuance = 0, synergy = 0, meta = 0;
@@ -1443,6 +1456,16 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const lateScalers = team.filter(a => (a.phase?.late || 3) >= 5 && (a.phase?.early || 3) <= 2).length;
         if (lateScalers >= 3) quality -= 2.0;
         if (opp.length >= 2 && osh.early >= 4.0 && sh.early >= 3.5) quality += 0.8;
+      }
+
+      if (tanksAhead(opp)) {
+        if (team.some(h => SHREDDERS.has(h.name))) quality += 3;
+        else if (team.length >= 5) quality -= 1.5;
+      }
+      if (focusPairs(team)) synergy += 1.5;
+      if (team.some(h => h.name === 'Ixia')) {
+        if (hasSetter(team)) synergy += 1.5;
+        else if (team.length >= 5) quality -= 3;
       }
 
       return { direct, nuance, synergy: Math.min(7.5, synergy), quality: Math.max(-6, Math.min(6, quality)), meta };
@@ -1688,7 +1711,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         + (best.counterMode ? laneBonus(lane, h, enemyInfo) : 0);
 
       const jgLocked = picksOf(mySide).some(h => TANK_JG.has(h.name));
-      const items = ALL_ROLES.filter(r => best.byRole[r] && !best.lockedNames.has(best.byRole[r].name) && (best.byRole[r].name !== 'Rafaela' || jgLocked) && (best.byRole[r].name !== 'Yi Sun-shin' || picksOf(mySide).some(h => h.name === 'Freya'))).map(lane => {
+      const items = ALL_ROLES.filter(r => best.byRole[r] && !best.lockedNames.has(best.byRole[r].name) && (best.byRole[r].name !== 'Rafaela' || jgLocked) && (best.byRole[r].name !== 'Ixia' || hasSetter(picksOf(mySide))) && (best.byRole[r].name !== 'Yi Sun-shin' || picksOf(mySide).some(h => h.name === 'Freya'))).map(lane => {
         const hero = best.byRole[lane];
         let alt = null, altValue = -Infinity, altTeam = null;
         for (const a of candidatesFor(mySide, lane, used)) {
@@ -1792,16 +1815,20 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const losesTo = enemies.filter(e => counterWeight(e, h) > 0);
       const nuance = enemies.length ? evaluateCompCounters(h, enemies, others) : { score: 0, hits: [] };
       const pairs = others.filter(a => synWeight(a, h) > 0).sort((a, b) => synWeight(b, h) - synWeight(a, h));
+      const shreds = tanksAhead(enemies) && SHREDDERS.has(h.name) && !others.some(x => SHREDDERS.has(x.name));
+      if (shreds) adds.unshift('Tank shred');
+      const focus = !focusPairs(others) && focusPairs([...others, h]);
       const parts = {
         meta: Math.max(m8(h), clamp01((getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0)) / 90)),
         comfort: set === 3 ? 1 : set === 1 ? 0 : side !== mySide ? 0.5 : PLAYER_ORDER[h.name] ? 0.9 : TEAM_ROLES[h.name] ? 0.7 : 0.3,
-        synergy: clamp01(sumOf(others, a => synWeight(a, h)) / 40),
+        synergy: clamp01(sumOf(others, a => synWeight(a, h)) / 40 + (focus || (h.name === 'Ixia' && hasSetter(others)) ? 0.5 : 0)),
         comp: clamp01(adds.length / 3),
         // Team-wide counters count as much as 1v1s, so one good matchup never carries a pick.
         counter: clamp01(0.4 + (sumOf(enemies, e => counterWeight(h, e) - counterWeight(e, h))) / 120 + nuance.score / 80),
         flex: getHero(h.name).viableRoles.length >= 2 ? 1 : 0
       };
-      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0);
+      // Shredding their tanks is a need of its own, large enough to outweigh a lower public tier.
+      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0) + (shreds ? 20 : 0);
       return { total, parts, adds, beats, losesTo, pairs, nuance };
     }
     // What a suggested pick is for, and where it is weak.
@@ -1884,7 +1911,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const planned = plan[lane] && !used.has(plan[lane].name) ? plan[lane] : null;
           // Beyond our answer, stick to the plan where it is still available.
           const pool = answer.length >= count && planned ? [planned] : candidatesFor(mySide, lane, used)
-            .filter(h => h === planned || !['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(h.name));
+            .filter(h => (h.name !== 'Ixia' || hasSetter(team)) && (h === planned || !['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(h.name)));
           for (const h of pool) {
             const v = evaluateTeamOdds([...team, h], enemies).objectiveScore + frameworkScore(h, team, enemies).total * 0.12;
             if (!best || v > best.v) best = { v, h, lane };
@@ -1964,7 +1991,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       for (const x of predicted.list.slice(0, 6)) {
         const name = x.hero.name;
         // Skip planned heroes (already handled) and picks with their own team conditions.
-        if (planned.has(name) || ['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(name)) continue;
+        if (planned.has(name) || ['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(name) || (name === 'Ixia' && !hasSetter(picksOf(mySide)))) continue;
         const risk = 1 - Math.pow(1 - x.p, win.enemyActs);
         if (risk < DENY_MIN_RISK) continue;
         const counters = allies.filter(a => counterWeight(x.hero, getHero(a)) > 0);
@@ -2366,6 +2393,15 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
       }
 
+      if (side === mySide && byRole.Gold?.name === 'Ixia' && !lockedAssign.Gold && !hasSetter(Object.values(byRole).filter(Boolean))) {
+        const others = ALL_ROLES.filter(r => r !== 'Gold').map(r => byRole[r]).filter(Boolean);
+        const next = candidatesFor(side, 'Gold', used)
+          .filter(h => !['Ixia', 'Freya'].includes(h.name) && !others.some(o => o.name === h.name))
+          .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) }))
+          .sort((a, b) => b.v - a.v)[0];
+        if (next) { byRole.Gold = next.h; roleRationale.Gold = 'Ixia needs a setter'; }
+      }
+
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
       const oddsInfo = evaluateTeamOdds(finalTeam, enemies);
       const idInfo = computeCompIdentity(finalTeam);
@@ -2505,6 +2541,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         && (allies.some(x => CLEAR_ROAM.has(x.name)) || openLanesFor(allies).includes('Roam'))))
         candidates = candidates.filter(h => h.name !== 'Rafaela');
 
+      if (side === mySide && !isBanStep && !hasSetter(allies)) candidates = candidates.filter(h => h.name !== 'Ixia');
       if (side === mySide && !isBanStep && !fredAllowed(allies, enemies)) candidates = candidates.filter(h => h.name !== 'Fredrinn');
 
       if (side === mySide && !isBanStep) {
