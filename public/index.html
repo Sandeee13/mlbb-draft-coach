@@ -689,7 +689,7 @@
       EXP: 'Yu Zhong,Uranus,Esmeralda,Freya,Barats,Phoveus,Masha,Lapu-Lapu,Sora,Paquito,Lukas,Cici,Guinevere,Terizla,Belerick,Carmilla',
       Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Fredrinn,Lukas',
       Mid: 'Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian,Rafaela',
-      Roam: 'Tigreal,Estes,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur,Floryn,Angela,Rafaela',
+      Roam: 'Tigreal,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur',
       Gold: 'Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude'
     };
     // The comp is built around these whenever they are still available.
@@ -1216,9 +1216,9 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     // --- TEAM RULE: every comp needs a real tank. Bruisers like Yu Zhong don't count. ---
     const FRONTLINE = L('Tigreal,Atlas,Khufra,Minotaur,Belerick,Gloo,Fredrinn,Barats,Akai,Baxia,Gatotkaca,Grock,Hylos,Johnson,Lolita,Esmeralda,Uranus');
     const FRAGILE_ROAM = L('Diggie,Estes,Angela,Rafaela,Floryn');
-    // Team preference: Fredrinn is planned together with a healer.
-    const HEALERS = L('Estes,Floryn,Angela,Rafaela');
-    const needsHealer = team => team.some(h => h.name === 'Fredrinn') && !team.some(h => HEALERS.has(h.name));
+    // Team rules: our only healer is Rafaela mid. She needs a tank jungler and a fast-clearing roamer.
+    const TANK_JG = L('Fredrinn,Barats,Baxia,Akai');
+    const CLEAR_ROAM = L('Badang,Belerick,Tigreal');
     const hasTank = team => team.some(h => FRONTLINE.has(h.name));
 
     // --- WHOLE-COMP NUANCE COUNTER ENGINE ---
@@ -1674,7 +1674,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         + (best.counterMode && poolOn && TEAM_CORE.includes(h.name) ? CORE_EDGE : 0)
         + (best.counterMode ? laneBonus(lane, h, enemyInfo) : 0);
 
-      const items = ALL_ROLES.filter(r => best.byRole[r] && !best.lockedNames.has(best.byRole[r].name)).map(lane => {
+      const jgLocked = picksOf(mySide).some(h => TANK_JG.has(h.name));
+      const items = ALL_ROLES.filter(r => best.byRole[r] && !best.lockedNames.has(best.byRole[r].name) && (best.byRole[r].name !== 'Rafaela' || jgLocked)).map(lane => {
         const hero = best.byRole[lane];
         let alt = null, altValue = -Infinity, altTeam = null;
         for (const a of candidatesFor(mySide, lane, used)) {
@@ -1987,20 +1988,37 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
 
       // Healer pairing overrides the core roam seat, but never a hero already locked in.
       const planned = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
-      if (needsHealer(planned)) {
-        let fix = null;
-        for (const r of ['Roam', 'Mid']) {
-          if (lockedAssign[r] || !byRole[r]) continue;
-          const others = planned.filter(h => h !== byRole[r]);
-          // Small bonus for leaving the core roamer in place.
-          const keepsCore = r !== 'Roam' && byRole.Roam && TEAM_CORE.includes(byRole.Roam.name) ? 2 : 0;
-          for (const h of candidatesFor(side, r, used)) {
-            if (!HEALERS.has(h.name) || others.some(o => o.name === h.name) || !hasTank([...others, h])) continue;
-            const v = evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) + keepsCore + candidateGain(h, others, enemies, r).score * 0.045;
-            if (!fix || v > fix.v) fix = { r, h, v };
+      if (side === mySide) {
+        const taken = n => planned.some(h => h.name === n);
+        let ok = false;
+        if (byRole.Jungle && TANK_JG.has(byRole.Jungle.name) && byRole.Mid) {
+          const rafa = byRole.Mid.name === 'Rafaela' ? byRole.Mid
+            : !lockedAssign.Mid && !taken('Rafaela') && candidatesFor(side, 'Mid', used).find(h => h.name === 'Rafaela');
+          let roam = byRole.Roam && CLEAR_ROAM.has(byRole.Roam.name) ? byRole.Roam : null;
+          if (rafa && !roam && !lockedAssign.Roam) {
+            let top = -1e9;
+            for (const h of candidatesFor(side, 'Roam', used)) {
+              if (!CLEAR_ROAM.has(h.name) || taken(h.name)) continue;
+              const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Roam && x !== byRole.Mid), rafa, h], enemies).objectiveScore + edgeOf(h);
+              if (v > top) { top = v; roam = h; }
+            }
+          }
+          if (rafa && roam) {
+            byRole.Mid = rafa; byRole.Roam = roam; ok = true;
+            roleRationale.Mid = 'Healer behind a tank jungler';
+            roleRationale.Roam = 'Fast clear to cover Rafaela';
           }
         }
-        if (fix) { byRole[fix.r] = fix.h; roleRationale[fix.r] = 'Healer to pair with Fredrinn'; }
+        // Never plan Rafaela without both conditions.
+        if (!ok && byRole.Mid?.name === 'Rafaela' && !lockedAssign.Mid) {
+          let top = null;
+          for (const h of candidatesFor(side, 'Mid', used)) {
+            if (h.name === 'Rafaela' || taken(h.name)) continue;
+            const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Mid), h], enemies).objectiveScore + edgeOf(h);
+            if (!top || v > top.v) top = { h, v };
+          }
+          if (top) { byRole.Mid = top.h; roleRationale.Mid = 'Rafaela needs a tank jungler and a clearing roamer'; }
+        }
       }
 
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
@@ -2132,6 +2150,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (legal.length > 0) candidates = legal;
       }
 
+      // Rafaela is only offered as our pick once a tank jungler is locked and the roamer can clear.
+      if (side === mySide && !isBanStep && !(allies.some(x => TANK_JG.has(x.name))
+        && (allies.some(x => CLEAR_ROAM.has(x.name)) || openLanesFor(allies).includes('Roam'))))
+        candidates = candidates.filter(h => h.name !== 'Rafaela');
+
       // Baseline odds before adding candidate (for delta% readout)
       const curGoalOdds = activeGoal?.winOdds || 50;
 
@@ -2240,7 +2263,17 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           else if (allies.length >= 4 || ![...openLanesFor([...allies, h])].some(r =>
             candidatesFor(side, r, new Set([...getUsed(), h.name])).some(t => FRONTLINE.has(t.name)))) score -= 60;
         }
-        if (needsHealer(allies) && HEALERS.has(h.name)) { score += 40; reasons.unshift('Healer to pair with Fredrinn'); }
+        if (side === mySide) {
+          const jg = allies.some(a => TANK_JG.has(a.name));
+          if (h.name === 'Rafaela') {
+            const roamOk = allies.some(a => CLEAR_ROAM.has(a.name)) || openLanesFor(allies).includes('Roam');
+            if (jg && roamOk) { score += 40; reasons.unshift('Healer behind your tank jungler'); }
+            else score -= 300;
+          } else if (allies.some(a => a.name === 'Rafaela') && !allies.some(a => CLEAR_ROAM.has(a.name))) {
+            if (CLEAR_ROAM.has(h.name)) { score += 45; reasons.unshift('Fast clear to cover Rafaela'); }
+            else if (TEAM_ROLES[h.name]?.every(l => l === 'Roam')) score -= 300;
+          }
+        }
         const guide = guideHint(h, enemies);
         score += guide.score * meta.counterMult;
         if (guide.score) chips.push({ cls:'n', txt: `Guide: ${guide.labels.slice(0, 2).join(', ')}` });
