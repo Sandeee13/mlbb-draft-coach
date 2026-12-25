@@ -1,6 +1,6 @@
 {
   "name": "mlbb-draft-coach",
-  "version": "26.0.0",
+  "version": "41.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.js"

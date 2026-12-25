@@ -1,4 +1,9 @@
-# MLBB Live Draft Coach v26
+# MLBB Live Draft Coach v41
+
+- Ban suggestions no longer include our players' comfort heroes (`PLAYER_ORDER`) while Team pool is On.
+- With Atlas or Tigreal planned, Diggie is the first ban suggestion.
+
+## Release v26
 
 Changes from v25:
 - **Saber** is out of the Jungle pool, forced to D tier and never suggested as our pick or ban (`NEVER_SUGGEST` in `public/index.html`). It can still be logged as an enemy pick.
@@ -47,7 +52,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v26-deploy.zip`.
+1. Unzip `mlbb-draft-coach-v41-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v26**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v41**).
