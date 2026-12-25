@@ -1607,7 +1607,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const list = theirs.length >= 5 ? [] : HEROES
         .filter(h => !used.has(h.name) && (legal ? getLegalOpenRoleFor(theirs, h) !== null : (h.viableRoles || [h.role]).some(r => open.includes(r))))
         .map(h => {
-          let v = getMetaInfo(h).totalMeta + Math.min(20, (h.banScore ?? 0) * 0.2);
+          // The enemy doesn't care about our players' comfort, so leave that bonus out of their prediction.
+          let v = getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
           v += theirs.reduce((t, a) => t + synWeight(a, h), 0) * 0.8;
           ours.forEach(m => { v += counterWeight(h, m) * 0.5 - counterWeight(m, h) * 0.4; });
           if (theirs.length >= 2 && !shape.tank && (h.tank || 0) >= 8) v += 12;
@@ -1702,8 +1703,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // Order: heroes the enemy is likely to take, then strong flex picks (they hide our lanes), then the rest.
       const openOurs = ALL_ROLES.filter(r => !best.lockedRoles.has(r));
       items.forEach(x => { x.flex = ['SS', 'S+'].includes(x.hero.tier) && getHero(x.hero.name).viableRoles.filter(r => openOurs.includes(r)).length >= 2; });
-      const group = x => x.risk >= 0.3 ? 0 : (x.flex ? 1 : 2);
-      items.sort((a, b) => group(a) - group(b));
+      // Contested = picked or banned in a large share of games.
+      const contest = x => (x.hero.br || 0) + (x.hero.pr || 0);
+      items.forEach(x => { x.contested = contest(x) >= 0.3; });
+      const group = x => x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
+      items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0));
 
       // With the last pick, hold the lane where the right answer depends most on who they put there.
       let save = null;
@@ -1722,7 +1726,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }
       // Denial: take a hero the enemy wants, but only if it also works in one of our open lanes.
       const deny = win.enemyActs ? findDenial(items, team, predicted, win, enemies) : null;
-      if (deny && !(items[0] && items[0].risk >= deny.risk)) {
+      if (deny && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex)))) {
         const i = items.findIndex(x => x.lane === deny.lane);
         if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
         items.unshift(deny);
@@ -2867,6 +2871,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const why = first.deny && [first.deny.counters.length ? `it counters your ${first.deny.counters.slice(0, 2).join(', ')}` : '', first.deny.pairs.length ? `it pairs with their ${first.deny.pairs[0]}` : ''].filter(Boolean).join(' and ');
       const reason = first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
         : first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
+        : first.contested ? `Contested: picked or banned in ${Math.min(100, Math.round(((first.hero.br || 0) + (first.hero.pr || 0)) * 100))}% of games${first.flex ? ', and it can flex' : ''}`
         : first.flex && openLanesFor(picksOf(mySide)).length > take.length ? `Flex pick (${getHero(first.hero.name).viableRoles.join(' or ')}): keeps your lanes hidden`
         : beats.length ? `Counters ${names(beats.slice(0, 2))}`
         : first.drop >= 1 && first.alt ? `Hard to replace: ${first.alt.name} is ${first.drop}% worse`
