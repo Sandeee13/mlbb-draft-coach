@@ -1,4 +1,23 @@
-# MLBB Live Draft Coach v22
+# MLBB Live Draft Coach v24
+
+Changes from v23:
+- **Compact Draft screen:** bans on top, your team left, enemy right, heroes in the middle, and one call with one reason and one warning below. The comps and full lists moved to the Coach tab.
+- **Pick order:** which planned hero to take now and which can wait.
+- **Last pick:** if your side picks last, the most matchup-dependent lane is held for it.
+- **Lane matchups:** EXP, Mid and Gold, from the listed counters.
+- **Enemy prediction:** likely next picks, used for warnings.
+- **Bans:** heroes the enemy can no longer use are skipped.
+- **Enemy flex picks:** shown with every lane they could still be.
+
+## Previous release (v23)
+
+Changes from v22:
+- **Odds no longer cap at 75%:** a smooth curve replaces the hard limit, and the Best vs Enemy card shows its difference from the Goal Comp.
+- **Enemy look-ahead:** open strong counters are flagged, counted slightly against unlocked picks, and suggested for bans. Heroes in your planned comp are never suggested as bans.
+- **Player comfort** (Comps tab): Weak / OK / Main per hero, saved on this device only.
+- **Swap reasons:** each difference from the Goal Comp is explained with the odds points it adds.
+
+## Previous release (v22)
 
 Changes from v21:
 - **Best vs Enemy comp (final pick guide):** once the enemy has a pick, a second comp is optimized for matchup odds against them. Team core heroes are not forced; each is kept unless another hero is at least `CORE_EDGE` (1.0) odds points better. Pick recommendations follow this comp.
@@ -16,7 +35,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v22-deploy.zip`.
+1. Unzip `mlbb-draft-coach-v24-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v22**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v24**).
