@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLBB Draft Coach v24</title>
+  <title>MLBB Draft Coach v26</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
     :root {
       --bg: #070b14;
@@ -379,6 +381,52 @@
       .brand small { max-width: none; }
       .top-controls { width: 100%; justify-content: flex-end; }
     }
+
+    /* UI refresh (v27 look): remove this block to revert the styling */
+    :root { color-scheme: dark; --muted: #a3b1c9; --display: "Chakra Petch", system-ui, sans-serif; }
+    .brand, .dx-title, .dx-head strong, .section-head h2, .goal-comp-title, .dx-h, .dx-team, .dx-go, .bottom-nav button { font-family: var(--display); }
+    .section-head h2, .goal-comp-title, .dx-h { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
+    button { touch-action: manipulation; }
+    @media (hover: hover) {
+      button:not(:disabled):hover, .rec-card:hover { filter: brightness(1.18); }
+      .dx-hero:not(:disabled):hover .dx-face { transform: translateY(-2px); }
+    }
+    .dx-face { transition: transform .15s, box-shadow .15s; }
+    .mcn { color: #8290a8; }
+    .gs-risk, .dx-tools button, .dx-team, .dx-who small, .dx-hero > span:last-child { font-size: 11.5px; }
+    .dx-title { display: inline-block; padding: 1px 12px; border-radius: 6px; font-size: 17px; }
+    .dx-title.blue { background: var(--blue-soft); }
+    .dx-title.red { background: var(--red-soft); }
+    #callBar { background: var(--surface-2); border-color: #34476b; border-top: 3px solid var(--gold); }
+    .dx-go { font-weight: 700; min-width: 96px; }
+    #searchInput, select { font-size: 16px; }
+    #searchInput:focus, select:focus { border-color: var(--blue); }
+    .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-weight: 600; }
+    .bottom-nav svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .bottom-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
+    @media (min-height: 521px) {
+      .top-controls button, .top-controls select, .dx-go { min-height: 40px; }
+      .dx-tools button { min-height: 32px; padding: 4px 8px; }
+      .btn-mini { min-height: 32px; }
+      #searchInput { min-height: 40px; }
+      .dx-tab { min-height: 32px; }
+    }
+    @media (max-height: 520px) {
+      .bottom-nav svg { display: none; }
+      .dx-title { font-size: 14px; }
+      select { font-size: 13px; }
+    }
+    @media (min-width: 720px) and (min-height: 521px) {
+      .dx-bans { grid-template-columns: repeat(5, 36px); }
+      .dx-ban { width: 36px; height: 36px; }
+      .dx-ban.filled::after { top: 16px; }
+      #heroGrid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px 4px; }
+      .dx-hero .dx-face { width: 54px; height: 54px; }
+      #tab-analytics.active { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+      #tab-analytics .panel { margin: 0; }
+      #tab-analytics .panel:nth-child(-n+2) { grid-column: 1 / -1; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body class="drafting">
@@ -386,7 +434,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v24</span>
+        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v26</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -401,10 +449,10 @@
   </header>
 
   <nav class="bottom-nav">
-    <button class="active" onclick="switchTab('draft', this)">Draft</button>
-    <button onclick="switchTab('coach', this)">Coach</button>
-    <button onclick="switchTab('analytics', this)">Analytics</button>
-    <button onclick="switchTab('comps', this)">Comps</button>
+    <button class="active" onclick="switchTab('draft', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Draft</button>
+    <button onclick="switchTab('coach', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Coach</button>
+    <button onclick="switchTab('analytics', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Analytics</button>
+    <button onclick="switchTab('comps', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Comps</button>
   </nav>
 
   <main class="app">
@@ -603,6 +651,20 @@
       SNAP[nameKey(p.join(' '))] = { wr, pr, br, tier: 'C' };
     });
     Object.entries(SNAPSHOT_TIERS).forEach(([tier, names]) => names.split(',').forEach(n => { SNAP[nameKey(n)].tier = tier; }));
+    // --- OUR TIER RULES (run after the snapshot and again after every Sync) ---
+    // Heroes we never want suggested as our pick or ban. They stay selectable so enemy picks can be logged.
+    const NEVER_SUGGEST = new Set(['Saber']);
+    function applyTierRules() {
+      const picks = HEROES.map(h => h.pr).filter(v => v != null).sort((a, b) => a - b);
+      const typicalPick = picks[Math.floor(picks.length / 2)] ?? 0;
+      HEROES.forEach(h => {
+        if (NEVER_SUGGEST.has(h.name)) { h.tier = 'D'; return; }
+        // Picked less than the typical hero, banned a lot, win rate not outstanding: the bans alone don't earn S.
+        const banDriven = h.pr != null && h.pr < typicalPick && h.br >= 0.10 && !(h.wr >= 0.53);
+        if (banDriven && ['SS', 'S+', 'S'].includes((h.tier || '').toUpperCase())) h.tier = 'A';
+      });
+    }
+
     function applySnapshot() {
       HEROES.forEach(h => {
         const s = SNAP[nameKey(h.name)] || {};
@@ -611,12 +673,13 @@
         h.prio = s.br != null ? Math.min(100, Math.round(s.pr * 100 + s.br * 60)) : null;
         h.sources = [];
       });
+      applyTierRules();
     }
 
     // --- OUR TEAM'S HERO POOLS ---
     const TEAM_POOL = {
       EXP: 'Yu Zhong,Freya,Barats,Phoveus,Masha,Lapu-Lapu,Sora,Paquito,Lukas,Cici,Guinevere,Terizla,Belerick,Carmilla',
-      Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Saber,Fredrinn,Lukas',
+      Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Fredrinn,Lukas',
       Mid: 'Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian',
       Roam: 'Tigreal,Estes,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur',
       Gold: 'Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude'
@@ -641,7 +704,7 @@
     }
     // Heroes that may be suggested for a lane. Falls back to everyone if our pool for it is all gone.
     function candidatesFor(side, lane, used) {
-      const open = HEROES.filter(h => !used.has(h.name));
+      const open = HEROES.filter(h => !used.has(h.name) && !(side === mySide && NEVER_SUGGEST.has(h.name)));
       if (poolOn && side === mySide) {
         const ours = open.filter(h => TEAM_ROLES[h.name]).map(h => heroFor(side, h)).filter(h => h.viableRoles.includes(lane));
         if (ours.length) return ours;
@@ -777,8 +840,33 @@
     function getUsed() {
       return new Set([...state.blueBans, ...state.redBans, ...state.bluePicks, ...state.redPicks].filter(Boolean));
     }
-    function getStep() {
+    // Each team enters all of a phase's bans at once, not alternating. Yours come first.
+    function sequence() {
+      const out = [];
+      let bans = [];
+      const flush = () => {
+        out.push(...bans.sort((a, b) => (b.side === mySide) - (a.side === mySide) || a.idx - b.idx));
+        bans = [];
+      };
       for (const s of SEQUENCES[mode]) {
+        if (s.type === 'ban') bans.push(s);
+        else { flush(); out.push(s); }
+      }
+      flush();
+      return out;
+    }
+    // Bans the side on turn still has to enter in this phase.
+    function bansLeft() {
+      const seq = sequence(), now = getStep();
+      if (!now || now.type !== 'ban') return 0;
+      let i = seq.findIndex(s => s.side === now.side && s.type === 'ban' && s.idx === now.idx), n = 0;
+      while (seq[i] && seq[i].type === 'ban' && seq[i].side === now.side) { n++; i++; }
+      return n;
+    }
+    function banAll(names) { names.forEach(assignHero); }
+
+    function getStep() {
+      for (const s of sequence()) {
         const arr = s.type === 'ban' ? state[s.side + 'Bans'] : state[s.side + 'Picks'];
         if (!arr[s.idx]) return s;
       }
@@ -1329,13 +1417,13 @@
     function turnWindow() {
       const slotFilled = s => Boolean((s.type === 'ban' ? state[s.side + 'Bans'] : state[s.side + 'Picks'])[s.idx]);
       const ourPick = s => s && s.type === 'pick' && s.side === mySide;
-      const rest = SEQUENCES[mode].filter(s => !slotFilled(s));
+      const rest = sequence().filter(s => !slotFilled(s));
       let i = rest.findIndex(ourPick);
       const out = { picksNow: 0, enemyActs: 0, haveLast: false };
       if (i < 0) return out;
       while (ourPick(rest[i])) { out.picksNow++; i++; }
       while (rest[i] && !ourPick(rest[i])) { if (rest[i].side !== mySide) out.enemyActs++; i++; }
-      const last = [...SEQUENCES[mode]].reverse().find(s => s.type === 'pick');
+      const last = [...sequence()].reverse().find(s => s.type === 'pick');
       out.haveLast = last.side === mySide && !slotFilled(last);
       return out;
     }
@@ -1759,6 +1847,7 @@
 
       // Candidate pool: hard-enforce legal flex-role assignment so NO impossible double-junglers!
       let candidates = HEROES.filter(h => !used.has(h.name));
+      if (side === mySide) candidates = candidates.filter(h => !NEVER_SUGGEST.has(h.name));
       if (isBanStep && side === mySide) candidates = candidates.filter(h => !activeGoal.names.has(h.name));
       // No point banning a hero whose lanes the enemy has already filled.
       if (isBanStep && side === mySide && enemies.length) {
@@ -2128,7 +2217,7 @@
       const who = !step ? '' : (step.side === mySide ? 'Your turn' : 'Enemy turn');
       document.getElementById('coachTurnLabel').textContent = step ? `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}` : 'DRAFT COMPLETE';
       document.getElementById('turnTitle').textContent = act;
-      document.getElementById('turnSub').textContent = who;
+      document.getElementById('turnSub').textContent = step?.type === 'ban' ? `${who} • ${bansLeft()} left` : who;
       document.getElementById('turnTitle').className = `dx-title ${step ? step.side : ''}`;
 
       [[mySide, 'ourBans'], [enemySide, 'theirBans']].forEach(([side, id]) => {
@@ -2191,11 +2280,16 @@
         if (step.side === mySide) {
           const recs = getRecommendations();
           if (!recs.length) return show('Your ban', 'Tap a hero.', '');
-          const [first, ...more] = recs;
-          return show(`Ban ${escHtml(first.hero.name)}`, escHtml(first.reason), more.length ? `Or ban ${names(more.slice(0, 2).map(x => x.hero))}` : '', go(first.hero, 'Ban'));
+          const left = bansLeft();
+          const top = recs.slice(0, left).map(x => x.hero);
+          const spare = recs.slice(left, left + 2).map(x => x.hero);
+          const all = top.length > 1
+            ? `<button class="dx-go" onclick="banAll([${top.map(h => `'${escAttr(h.name)}'`).join(',')}])">Ban all ${top.length}</button>`
+            : go(top[0], 'Ban');
+          return show(`Ban ${escHtml(names(top))}`, `<b>${escHtml(top[0].name)}</b> • ${escHtml(recs[0].reason)}`, spare.length ? `Or ban ${names(spare)}` : '', all);
         }
         const planned = predictEnemy(mySide).list.find(x => currentBestComp?.names.has(x.hero.name));
-        return show('Enemy banning', 'Tap the hero they ban.', planned ? `Your planned ${planned.hero.name} may be banned` : '');
+        return show('Enemy bans', `Tap their ${bansLeft()} banned hero${bansLeft() > 1 ? 'es' : ''}.`, planned ? `Your planned ${planned.hero.name} may be banned` : '');
       }
       if (step.side !== mySide) {
         const likely = predictEnemy(mySide).list.slice(0, 3).map(x => x.hero);
@@ -2257,7 +2351,7 @@
       if (step && step.side === mySide) {
         const plan = step.type === 'pick' ? pickPlan() : null;
         lead = [...(plan ? plan.items.map(x => x.hero.name) : []), ...getRecommendations().map(x => x.hero.name)];
-        lead.slice(0, step.type === 'pick' && plan ? Math.min(plan.win.picksNow, 2) : 1).forEach(n => suggested.add(n));
+        lead.slice(0, step.type === 'ban' ? bansLeft() : (plan ? Math.min(plan.win.picksNow, 2) : 1)).forEach(n => suggested.add(n));
       } else if (step) {
         lead = predictEnemy(mySide).list.slice(0, 12).map(x => x.hero.name);
       }
@@ -2677,6 +2771,7 @@
         if (Array.isArray(live.sources)) hero.sources = live.sources;
         updated++;
       });
+      applyTierRules();
 
       if (updated > 0) {
         appliedMetaTime = Date.parse(data.updatedAt) || 0;
