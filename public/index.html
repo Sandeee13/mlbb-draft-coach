@@ -660,9 +660,14 @@
     const CLEANSE_VULNERABLE = new Set(['Atlas','Tigreal']);
     // --- PRO META PRIORITY ---
     const PRO_META = new Set(('Freya,Uranus,Phoveus,Yu Zhong,Esmeralda,Bruno,Clint,Melissa,Obsidia,Claude,Hirara,Aulus,Paquito,Nolan,Valir,Zetian,Xavier,Kalea,Masha,Marcel,Atlas,Carmilla').split(','));
+    // M8 Wildcard contention (0-1), from the team's notes. Update this list as the pro meta moves.
+    const M8_CONTEST = { Kalea: 1, Freya: 1, Aulus: 0.9, Marcel: 0.85, Belerick: 0.75, Carmilla: 0.75, Uranus: 0.7, Xavier: 0.65, Lukas: 0.65 };
+    // Contested so hard that we take or ban them on sight.
+    const GOD_PICKS = ['Kalea', 'Freya'];
+    const m8 = h => M8_CONTEST[h.name] || 0;
     // Our players' comfort order (outranks the plain pro meta bonus).
     const PLAYER_ORDER = { Obsidia: 52, Beatrix: 46, Brody: 40, Clint: 34, Xavier: 28 };
-    const metaBonus = h => PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' ? 30 : PRO_META.has(h.name) ? 18 : 0);
+    const metaBonus = h => 30 * m8(h) + (PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' ? 30 : PRO_META.has(h.name) ? 18 : 0));
 
     function applyTierRules() {
       const picks = HEROES.map(h => h.pr).filter(v => v != null).sort((a, b) => a - b);
@@ -672,8 +677,9 @@
         // Picked less than the typical hero, banned a lot, win rate not outstanding: the bans alone don't earn S.
         const banDriven = h.pr != null && h.pr < typicalPick && h.br >= 0.10 && !(h.wr >= 0.53);
         if (banDriven && ['SS', 'S+', 'S'].includes((h.tier || '').toUpperCase())) h.tier = 'A';
-        // Pro meta outranks the public stats; Yu Zhong stays on top.
-        if (h.name === 'Yu Zhong') h.tier = 'SS';
+        // Pro meta outranks the public stats; Yu Zhong and the M8 god picks stay on top.
+        if (h.name === 'Yu Zhong' || GOD_PICKS.includes(h.name)) h.tier = 'SS';
+        else if (m8(h) && h.tier !== 'SS') h.tier = 'S+';
         else if ((PRO_META.has(h.name) || PLAYER_ORDER[h.name]) && h.tier !== 'SS') h.tier = 'S+';
       });
     }
@@ -1608,7 +1614,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         .filter(h => !used.has(h.name) && (legal ? getLegalOpenRoleFor(theirs, h) !== null : (h.viableRoles || [h.role]).some(r => open.includes(r))))
         .map(h => {
           // The enemy doesn't care about our players' comfort, so leave that bonus out of their prediction.
-          let v = getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
+          let v = getMetaInfo(h).totalMeta - metaBonus(h) + 30 * m8(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
           v += theirs.reduce((t, a) => t + synWeight(a, h), 0) * 0.8;
           ours.forEach(m => { v += counterWeight(h, m) * 0.5 - counterWeight(m, h) * 0.4; });
           if (theirs.length >= 2 && !shape.tank && (h.tank || 0) >= 8) v += 12;
@@ -1704,9 +1710,9 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const openOurs = ALL_ROLES.filter(r => !best.lockedRoles.has(r));
       items.forEach(x => { x.flex = ['SS', 'S+'].includes(x.hero.tier) && getHero(x.hero.name).viableRoles.filter(r => openOurs.includes(r)).length >= 2; });
       // Contested = picked or banned in a large share of games.
-      const contest = x => (x.hero.br || 0) + (x.hero.pr || 0);
+      const contest = x => Math.max(m8(x.hero), (x.hero.br || 0) + (x.hero.pr || 0));
       items.forEach(x => { x.contested = contest(x) >= 0.3; });
-      const group = x => x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
+      const group = x => GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
       items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0));
 
       // With the last pick, hold the lane where the right answer depends most on who they put there.
@@ -1726,12 +1732,15 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }
       // Denial: take a hero the enemy wants, but only if it also works in one of our open lanes.
       const deny = win.enemyActs ? findDenial(items, team, predicted, win, enemies) : null;
-      if (deny && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex)))) {
+      if (deny && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex || GOD_PICKS.includes(items[0].hero.name))))) {
         const i = items.findIndex(x => x.lane === deny.lane);
         if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
         items.unshift(deny);
       }
-      planCache = { items, save, win, enemies, enemyInfo };
+      const ahead = lookAhead(items, team, win);
+      // The held-back lane can't also be the pick the look-ahead chose.
+      if (ahead && save && ahead.chosen.items.includes(save)) save = null;
+      planCache = { items, save, win, enemies, enemyInfo, ahead };
       return planCache;
     }
 
@@ -1784,7 +1793,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const nuance = enemies.length ? evaluateCompCounters(h, enemies, others) : { score: 0, hits: [] };
       const pairs = others.filter(a => synWeight(a, h) > 0).sort((a, b) => synWeight(b, h) - synWeight(a, h));
       const parts = {
-        meta: clamp01((getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0)) / 90),
+        meta: Math.max(m8(h), clamp01((getMetaInfo(h).totalMeta - metaBonus(h) + (PRO_META.has(h.name) ? 18 : 0)) / 90)),
         comfort: set === 3 ? 1 : set === 1 ? 0 : side !== mySide ? 0.5 : PLAYER_ORDER[h.name] ? 0.9 : TEAM_ROLES[h.name] ? 0.7 : 0.3,
         synergy: clamp01(sumOf(others, a => synWeight(a, h)) / 40),
         comp: clamp01(adds.length / 3),
@@ -1840,6 +1849,108 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         ${q('Can we execute it?', team.every(h => TEAM_ROLES[h.name] && comfortOf(mySide, h) > 1) ? 'All in your pool' : '', `Check comfort: ${names(team.filter(h => !TEAM_ROLES[h.name] || comfortOf(mySide, h) === 1))}`)}
         ${cards ? `<div class="section-head"><h2>Why each pick</h2></div>${cards}` : ''}
       </div>`;
+    }
+
+    // --- LOOK-AHEAD ---
+    // For each pick we could make now: their likely replies, then our best answer, then the finished drafts compared.
+    const LA_REPLIES = 6;       // enemy heroes considered for their turn
+    const LA_MARGIN = 1.0;      // odds points needed to overrule the pick order
+    const LA_MARGIN_FLEX = 2.0; // higher bar to overrule a contested flex pick
+    function upcomingTurns() {
+      const filled = s => Boolean((s.type === 'ban' ? state[s.side + 'Bans'] : state[s.side + 'Picks'])[s.idx]);
+      const rest = sequence().filter(s => !filled(s) && s.type === 'pick');
+      let i = 0;
+      const run = mine => { const out = []; while (rest[i] && (rest[i].side === mySide) === mine) out.push(rest[i++]); return out; };
+      return { now: run(true), reply: run(false), next: run(true) };
+    }
+    // Try something on the draft board, then put it back exactly as it was.
+    function withPicks(side, heroNames, fn) {
+      const key = side + 'Picks', before = [...state[key]];
+      heroNames.forEach(n => { const i = state[key].indexOf(null); if (i >= 0) state[key][i] = n; });
+      predictionCache.clear();
+      try { return fn(); } finally { state[key] = before; predictionCache.clear(); }
+    }
+    const combos = (list, n) => n === 0 ? [[]] : list.flatMap((x, i) => combos(list.slice(i + 1), n - 1).map(c => [x, ...c]));
+    // Fill our open lanes: the first `count` are our answer, the rest finish the five so drafts can be compared.
+    function answerWith(count, plan, enemies) {
+      const team = [...picksOf(mySide)];
+      const lanes = assignRolesBestEffort(picksOf(mySide));
+      let open = ALL_ROLES.filter(r => !lanes[r]);
+      const answer = [];
+      const used = new Set(getUsed());
+      while (open.length && team.length < 5) {
+        let best = null;
+        for (const lane of open) {
+          const planned = plan[lane] && !used.has(plan[lane].name) ? plan[lane] : null;
+          // Beyond our answer, stick to the plan where it is still available.
+          const pool = answer.length >= count && planned ? [planned] : candidatesFor(mySide, lane, used)
+            .filter(h => h === planned || !['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(h.name));
+          for (const h of pool) {
+            const v = evaluateTeamOdds([...team, h], enemies).objectiveScore + frameworkScore(h, team, enemies).total * 0.12;
+            if (!best || v > best.v) best = { v, h, lane };
+          }
+        }
+        if (!best) break;
+        team.push(best.h); used.add(best.h.name);
+        if (answer.length < count) answer.push(best.h);
+        open = open.filter(r => r !== best.lane);
+      }
+      return { team, answer };
+    }
+    function simulateLine(heroes, plan, turns) {
+      return withPicks(mySide, heroes.map(h => h.name), () => {
+        const enemySide = otherSide(mySide);
+        const theirs = picksOf(enemySide);
+        const likely = turns.reply.length ? predictEnemy(mySide).list.slice(0, LA_REPLIES) : [];
+        let replies = combos(likely, Math.min(turns.reply.length, likely.length))
+          .filter(c => findRoleAssignment([...theirs, ...c.map(x => x.hero)]) !== null);
+        if (!replies.length) replies = [[]];
+        const lines = replies.map(c => withPicks(enemySide, c.map(x => x.hero.name), () => {
+          const enemies = picksOf(enemySide);
+          const { team, answer } = answerWith(turns.next.length, plan, enemies);
+          const odds = evaluateTeamOdds(team, enemies).winOdds - (hasTank(team) ? 0 : 5);
+          return { odds, reply: c.map(x => x.hero), answer, weight: c.reduce((t, x) => t * x.p, 1) };
+        }));
+        const total = lines.reduce((t, l) => t + l.weight, 0) || 1;
+        const expected = lines.reduce((t, l) => t + l.odds * l.weight, 0) / total;
+        const worst = lines.reduce((a, b) => b.odds < a.odds ? b : a);
+        const top = lines.reduce((a, b) => b.weight > a.weight ? b : a);
+        // Mostly what they will probably do, partly the worst they can do to us.
+        return { heroes, value: 0.6 * expected + 0.4 * worst.odds, likely: top, worst };
+      });
+    }
+    // Compare the candidate picks and move the best line to the front of the pick order.
+    function lookAhead(items, team, win) {
+      const turns = upcomingTurns();
+      if (!turns.now.length || !items.length || (!turns.reply.length && !turns.next.length)) return null;
+      const plan = {};
+      ALL_ROLES.forEach(r => { const h = currentBestComp.byRole[r]; if (h) plan[r] = h; });
+      const size = Math.min(turns.now.length, 2, items.length);
+      const lines = combos(items.slice(0, 6), size)
+        .filter(c => new Set(c.map(x => x.lane)).size === c.length)
+        .map(c => ({ ...simulateLine(c.map(x => x.hero), { ...plan }, turns), items: c }));
+      if (!lines.length) return null;
+      // The line the rules above would have taken.
+      const base = lines.find(l => l.items.every(x => items.indexOf(x) < size)) || lines[0];
+      lines.sort((a, b) => b.value - a.value);
+      const margin = GOD_PICKS.includes(base.items[0].hero.name) ? Infinity : base.items[0].contested && base.items[0].flex ? LA_MARGIN_FLEX : LA_MARGIN;
+      const chosen = lines[0].value - base.value >= margin ? lines[0] : base;
+      const changed = chosen !== base;
+      const front = items.filter(x => chosen.items.includes(x));
+      items.splice(0, items.length, ...front, ...items.filter(x => !front.includes(x)));
+      return { chosen, base, lines, changed, gain: Math.round((chosen.value - base.value) * 10) / 10 };
+    }
+    function lookAheadText(line) {
+      const l = line.likely;
+      const bits = [];
+      if (l.reply.length) bits.push(`they likely take ${names(l.reply)}`);
+      if (l.answer.length) bits.push(`you answer with ${names(l.answer)}`);
+      return bits.join(', then ');
+    }
+    function buildLookAheadHtml() {
+      const plan = pickPlan();
+      if (!plan?.ahead) return '';
+      return `<div style="margin-bottom:12px;"><div class="section-head" style="margin-top:0;"><h2>Look-ahead</h2><span>Estimated odds</span></div>${plan.ahead.lines.slice(0, 4).map(l => `<div class="list-item"><strong>${escHtml(names(l.heroes))}</strong> • ${l.value.toFixed(1)}%${l === plan.ahead.chosen ? ' • suggested' : ''}<div style="font-size:12px;color:#cbd5e1;">${escHtml(lookAheadText(l))}${l.worst.reply.length ? `<br>Worst case: ${escHtml(names(l.worst.reply))} (${l.worst.odds.toFixed(1)}%)` : ''}</div></div>`).join('')}</div>`;
     }
 
     // --- DENIAL PICKS ---
@@ -2240,6 +2351,21 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (byRole.Jungle?.name !== YSS && byRole.Gold?.name === 'Freya' && !lockedAssign.Gold) put('Gold', best('Gold', 'Freya'), 'Freya goes gold only with Yi Sun-shin');
       }
 
+      // M8 god picks take their lane while open, even over Yu Zhong.
+      if (side === mySide) {
+        for (const name of GOD_PICKS) {
+          if (ALL_ROLES.some(r => byRole[r]?.name === name)) continue;
+          for (const r of ALL_ROLES) {
+            // Freya's gold lane still needs Yi Sun-shin, so she goes EXP.
+            if (lockedAssign[r] || (name === 'Freya' && r !== 'EXP') || GOD_PICKS.includes(byRole[r]?.name)) continue;
+            const god = candidatesFor(side, r, used).find(h => h.name === name);
+            if (!god || !hasTank([...ALL_ROLES.filter(x => x !== r).map(x => byRole[x]).filter(Boolean), god])) continue;
+            byRole[r] = god; roleRationale[r] = 'M8 god pick';
+            break;
+          }
+        }
+      }
+
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
       const oddsInfo = evaluateTeamOdds(finalTeam, enemies);
       const idInfo = computeCompIdentity(finalTeam);
@@ -2349,7 +2475,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // Candidate pool: hard-enforce legal flex-role assignment so NO impossible double-junglers!
       let candidates = HEROES.filter(h => !used.has(h.name));
       if (side === mySide) candidates = candidates.filter(h => !NEVER_SUGGEST.has(h.name));
-      if (isBanStep && side === mySide) candidates = candidates.filter(h => !activeGoal.names.has(h.name));
+      // God picks: with first pick we keep one (Kalea, so Yu Zhong keeps EXP) and ban the other. Picking second, we ban them.
+      const weOpen = sequence().find(x => x.type === 'pick')?.side === mySide;
+      const reserve = weOpen ? [...GOD_PICKS].find(n => !used.has(n)) : null;
+      if (isBanStep && side === mySide) candidates = candidates.filter(h => GOD_PICKS.includes(h.name) ? h.name !== reserve : !activeGoal.names.has(h.name));
       // Never suggest banning our players' own comfort heroes.
       if (isBanStep && side === mySide && poolOn) candidates = candidates.filter(h => !PLAYER_ORDER[h.name]);
       // No point banning a hero whose lanes the enemy has already filled.
@@ -2462,9 +2591,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const category = (engager || chips.some(c => c.cls === 'n')) ? 'Composition ban' : cBanTotal >= 16 ? 'Counter ban' : dHits.length ? 'Synergy ban' : 'Meta ban';
           if (category === 'Meta ban' && !cBanTotal && !(h.br >= 0.3) && !(guess && guess.rank < 5)) score -= 20;
 
+          if (m8(h)) score += 45 * m8(h) + (GOD_PICKS.includes(h.name) ? 100 : 0);
+
           const metaTxt = [h.tier ? `${h.tier} tier` : null, h.wr != null ? `${(h.wr*100).toFixed(1)}% WR` : null, h.br != null ? `${(h.br*100).toFixed(0)}% BR` : null].filter(Boolean).join(' • ');
           const whyBan = chips.find(c => c.cls === 'c')?.txt || chips.find(c => c.cls === 'n')?.txt || (guess && guess.rank < 10 ? 'Likely enemy pick' : metaTxt) || 'High threat ban';
-          const mainReason = `${category}: ${fills.length ? `${whyBan} • they still need ${fills.join('/')}` : whyBan}`;
+          const mainReason = GOD_PICKS.includes(h.name) && !engager ? 'M8 god pick: ban it or they can take it' : `${category}: ${fills.length ? `${whyBan} • they still need ${fills.join('/')}` : whyBan}`;
           const nuanceLine = (chips.find(c => c.cls === 'c') && chips.find(c => c.cls === 'n')) ? chips.find(c => c.cls === 'n').txt : '';
           return {
             hero: h, role: h.role, isFlexSlot: false, isFlexHero, score: Math.round(score),
@@ -2869,8 +3000,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const beats = enemies.filter(e => counterWeight(first.hero, e) > 0);
       const nuance = evaluateCompCounters(first.hero, enemies, picksOf(mySide)).hits[0];
       const why = first.deny && [first.deny.counters.length ? `it counters your ${first.deny.counters.slice(0, 2).join(', ')}` : '', first.deny.pairs.length ? `it pairs with their ${first.deny.pairs[0]}` : ''].filter(Boolean).join(' and ');
-      const reason = first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
+      const reason = plan.ahead?.changed && plan.ahead.chosen.items.includes(first) ? `Looking ahead, this line ends about ${plan.ahead.gain}% better`
+        : first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
         : first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
+        : GOD_PICKS.includes(first.hero.name) ? 'M8 god pick: take it while it is open'
+        : m8(first.hero) ? `Contested at M8${first.flex ? ', and it can flex' : ''}`
         : first.contested ? `Contested: picked or banned in ${Math.min(100, Math.round(((first.hero.br || 0) + (first.hero.pr || 0)) * 100))}% of games${first.flex ? ', and it can flex' : ''}`
         : first.flex && openLanesFor(picksOf(mySide)).length > take.length ? `Flex pick (${getHero(first.hero.name).viableRoles.join(' or ')}): keeps your lanes hidden`
         : beats.length ? `Counters ${names(beats.slice(0, 2))}`
@@ -2883,7 +3017,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : (laneWarn || flexWarn);
       const head = `Take ${take.map(x => escHtml(x.hero.name)).join(' + ')}`;
       const card = draftCard(first.hero, ALL_ROLES.map(r => currentBestComp.byRole[r]).filter(Boolean), enemies);
-      show(head, `<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, go(first.hero, 'Pick'));
+      const future = plan.ahead ? lookAheadText(plan.ahead.chosen) : '';
+      show(head, `${future ? `<span class="dx-later">If you do: ${escHtml(future)}</span><br>` : ''}<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, go(first.hero, 'Pick'));
     }
 
     // Longer version of the same read, on the Coach tab.
@@ -3017,7 +3152,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
 
       // Once the enemy has a pick, the Best vs Enemy comp goes on top and the team plan sits below it.
       const showBest = Boolean(currentBestComp?.counterMode);
-      coachGoalMount.innerHTML = buildFrameworkHtml() + (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
+      coachGoalMount.innerHTML = buildLookAheadHtml() + buildFrameworkHtml() + (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
 
       diffLogEl.innerHTML = goalDiffLog.length ? `<div style="margin-bottom:10px;">
         <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Comp Change History</div>

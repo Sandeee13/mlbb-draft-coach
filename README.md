@@ -1,5 +1,7 @@
 # MLBB Live Draft Coach v41
 
+- M8 Wildcard meta (`M8_CONTEST`, `GOD_PICKS`): Kalea and Freya are taken or banned first; Freya takes EXP over Yu Zhong while open.
+- Look-ahead: simulates each candidate pick, the enemy's likely replies and our answer (`LA_REPLIES`, `LA_MARGIN`). Details are on the Coach tab.
 - Contested heroes (pick + ban rate 30%+) are taken first, flex ones ahead of all others. Enemy prediction ignores our comfort bonus.
 - Draft framework: picks are scored by meta, comfort, synergy, composition, counter and flexibility, in that order (`FW_WEIGHTS`, `FW_LATE`). The Coach tab shows the win condition, 10 composition needs, a final check and the purpose of each pick. Bans are labelled by category.
 - Denial picks: a hero the enemy is likely to take is suggested if it fills an open lane for us and costs at most `DENY_MAX_COST` (2) odds points. It never replaces Yu Zhong.
