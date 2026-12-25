@@ -1213,6 +1213,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       return { score: Math.min(cap, hits.length * 4), labels: hits.map(r => r.label) };
     }
 
+    // --- TEAM RULE: every comp needs a real tank. Bruisers like Yu Zhong don't count. ---
+    const FRONTLINE = L('Tigreal,Atlas,Khufra,Minotaur,Belerick,Gloo,Fredrinn,Barats,Akai,Baxia,Gatotkaca,Grock,Hylos,Johnson,Lolita,Esmeralda,Uranus');
+    const FRAGILE_ROAM = L('Diggie,Estes,Angela,Rafaela,Floryn');
+    const hasTank = team => team.some(h => FRONTLINE.has(h.name));
+
     // --- WHOLE-COMP NUANCE COUNTER ENGINE ---
     function getEnemyTraitCounts(enemies) {
       const counts = {};
@@ -1961,6 +1966,22 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
       }
 
+      const five = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
+      if (five.length === 5 && !hasTank(five)) {
+        let fix = null;
+        for (const r of ALL_ROLES) {
+          if (lockedAssign[r] || coreSeats.some(c => c.lane === r)) continue;
+          if (r === 'Roam' && FRAGILE_ROAM.has(byRole[r].name)) continue;
+          const others = five.filter(h => h !== byRole[r]);
+          for (const h of candidatesFor(side, r, used)) {
+            if (!FRONTLINE.has(h.name) || others.some(o => o.name === h.name)) continue;
+            const v = evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) + laneEdge(r, h) + candidateGain(h, others, enemies, r).score * 0.045;
+            if (!fix || v > fix.v) fix = { r, h, v };
+          }
+        }
+        if (fix) { byRole[fix.r] = fix.h; roleRationale[fix.r] = 'Gives the team a tank'; }
+      }
+
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
       const oddsInfo = evaluateTeamOdds(finalTeam, enemies);
       const idInfo = computeCompIdentity(finalTeam);
@@ -2192,6 +2213,12 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
 
         // 2. Whole-Comp Nuance Counters (meaningful edge capped under meta priority)
+        if (!hasTank(allies) && (allies.length >= 2 || allies.some(a => FRAGILE_ROAM.has(a.name)))) {
+          if (FRONTLINE.has(h.name)) { score += 45; reasons.unshift('Your team has no tank'); }
+          // Don't let a non-tank fill the last lane that could still take one.
+          else if (allies.length >= 4 || ![...openLanesFor([...allies, h])].some(r =>
+            candidatesFor(side, r, new Set([...getUsed(), h.name])).some(t => FRONTLINE.has(t.name)))) score -= 60;
+        }
         const guide = guideHint(h, enemies);
         score += guide.score * meta.counterMult;
         if (guide.score) chips.push({ cls:'n', txt: `Guide: ${guide.labels.slice(0, 2).join(', ')}` });
