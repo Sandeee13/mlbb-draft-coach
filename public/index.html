@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v60</title>
+  <title>Kodigo ni Shein v57</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v60</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v57</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -672,62 +672,6 @@
     const PRO_META = new Set(('Freya,Uranus,Phoveus,Yu Zhong,Esmeralda,Bruno,Clint,Melissa,Obsidia,Claude,Hirara,Aulus,Paquito,Nolan,Valir,Zetian,Xavier,Kalea,Masha,Marcel,Atlas,Carmilla').split(','));
     // M8 Wildcard contention (0-1), from the team's notes. Update this list as the pro meta moves.
     const M8_CONTEST = { Kalea: 1, Freya: 1, Aulus: 0.9, Marcel: 0.85, Belerick: 0.75, Carmilla: 0.75, Uranus: 0.7, Xavier: 0.65, Lukas: 0.65 };
-    // M8 Wild Card drafts, picks in order. Add one line per game; the contention above updates itself.
-    const M8_GAMES = [
-      'Claude,Aulus,Bruno,Harley,Zhuxin,Lukas,Edith,Belerick,Phoveus,Xavier',       // SGP (blue) vs FUT, game 1
-      'Clint,Hirara,Bruno,Aulus,Edith,Xavier,Badang,Freya,Pharsa,Phoveus',          // FUT (blue) vs SGP, game 2
-      'Aulus,Hirara,Claude,Harith,Valir,Uranus,Xavier,Belerick,Esmeralda,Badang',   // SGP (blue) vs FUT, game 3
-      'Clint,Hirara,Harith,Aulus,Valir,Uranus,Masha,Sora,Belerick,Selena',          // FUT (blue) vs TEC, game 1: FUT won
-      'Clint,Ling,Bruno,Marcel,Aulus,Lukas,Edith,Sora,Pharsa,Xavier',               // TEC (blue) vs FUT, game 2: FUT won
-      'Aulus,Ling,Kimmy,Brody,Lukas,Marcel,Zhuxin,Valentina,Ruby,Phoveus',          // TEC (blue) vs FUT, game 3: TEC won
-      'Bruno,Hirara,Harith,Aulus,Uranus,Xavier,Sora,Pharsa,Tigreal,Masha',          // FUT (blue) vs TEC, game 4: TEC won
-      'Claude,Bruno,Aulus,Hirara,Khufra,Sora,Valentina,Uranus,Xavier,Badang'        // FUT (blue) vs TEC, game 5: FUT won
-    ].map(g => g.split(','));
-    // Picked in 3 of 4 games or more: 0.9. In over a third: 0.55. Fewer is too little to judge. Never lowers a value above.
-    new Set(M8_GAMES.flat()).forEach(name => {
-      const rate = M8_GAMES.filter(g => g.includes(name)).length / M8_GAMES.length;
-      const value = rate >= 0.75 ? 0.9 : rate >= 0.35 ? 0.55 : 0;
-      if (value > (M8_CONTEST[name] || 0)) M8_CONTEST[name] = value;
-    });
-    // TEAM SHAPE, from FUT's two M8 losses (thin front line; hard-to-escape damage into dive).
-    const LOW_ESCAPE = ['Bruno', 'Pharsa', 'Clint', 'Brody', 'Xavier', 'Melissa', 'Beatrix', 'Obsidia', 'Kimmy'];
-    const sturdy = n => (HEROES.find(x => x.name === n)?.tank ?? 0) >= 6;
-    const isDiver = n => { const x = HEROES.find(y => y.name === n); return Boolean(x) && x.mob >= 8 && (x.role === 'Jungle' || x.sec === 'Assassin'); };
-    const teamNow = () => { try { return [state[mySide + 'Picks'].filter(Boolean), state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(Boolean)]; } catch { return [[], []]; } };
-    const m8Shape = h => {
-      const [ours, theirs] = teamNow();
-      if (ours.includes(h.name) || theirs.includes(h.name)) return 0;
-      let v = 0;
-      if (ours.length >= 3 && ours.filter(sturdy).length < 2 && sturdy(h.name)) v += 6;
-      if (theirs.filter(isDiver).length >= 2 && LOW_ESCAPE.includes(h.name) && ours.some(n => LOW_ESCAPE.includes(n))) v -= 6;
-      return v;
-    };
-    const m8ShapeWarn = () => {
-      const [ours, theirs] = teamNow();
-      if (ours.length >= 3 && ours.filter(sturdy).length < 2) return 'Thin front line: take a sturdy hero';
-      const exposed = ours.filter(n => LOW_ESCAPE.includes(n));
-      return exposed.length >= 2 && theirs.filter(isDiver).length >= 2 ? `${exposed.join(' and ')} are easy to dive: protect them` : '';
-    };
-    // PICK ORDER: side that won each game above (B = first pick, R = second pick), one per game in M8_GAMES.
-    const M8_WINNERS = ['R', 'B', 'R', 'B', 'R', 'B', 'R', 'B'];
-    // hero -> enemy picks the winner had just seen when taking it (the enemy's latest turn).
-    const M8_REPLIES = {};
-    M8_GAMES.forEach((game, g) => {
-      const side = i => 'BRRBBRRBBR'[i];
-      game.forEach((hero, i) => {
-        if (side(i) !== M8_WINNERS[g]) return;
-        let j = i - 1;
-        while (j >= 0 && side(j) === side(i)) j--;
-        for (; j >= 0 && side(j) !== side(i); j--) (M8_REPLIES[hero] ||= new Set()).add(game[j]);
-      });
-    });
-    // Enemy picks on the board that this hero was a winning reply to.
-    const m8Seen = h => {
-      try { return state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(n => M8_REPLIES[h.name]?.has(n)); } catch { return []; }
-    };
-    // A small nudge (3 games only): 4 per matching enemy pick, 8 at most.
-    const m8Answer = h => Math.min(8, 4 * m8Seen(h).length);
-
     // Contested so hard that we take or ban them on sight.
     const GOD_PICKS = ['Kalea', 'Freya'];
     // Extra comp score for our own picks.
@@ -1494,7 +1438,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       let isMetaViable = false;
 
       if (tier && TIER_BASE[tier] != null) {
-        metaScore += TIER_BASE[tier] + metaBonus(h) + m8Answer(h) + m8Shape(h);
+        metaScore += TIER_BASE[tier] + metaBonus(h);
         metaMult = TIER_META_MULT[tier];
         counterMult = TIER_COUNTER_MULT[tier];
         isMeta = tier === 'SS' || tier === 'S+' || tier === 'S';
@@ -1895,7 +1839,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         .filter(h => !used.has(h.name) && (legal ? getLegalOpenRoleFor(theirs, h) !== null : (h.viableRoles || [h.role]).some(r => open.includes(r))))
         .map(h => {
           // The enemy doesn't care about our players' comfort, so leave that bonus out of their prediction.
-          let v = getMetaInfo(h).totalMeta - metaBonus(h) - m8Answer(h) - m8Shape(h) + 30 * m8(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
+          let v = getMetaInfo(h).totalMeta - metaBonus(h) + 30 * m8(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
           v += theirs.reduce((t, a) => t + synWeight(a, h), 0) * 0.8;
           ours.forEach(m => { v += counterWeight(h, m) * 0.5 - counterWeight(m, h) * 0.4; });
           if (theirs.length >= 2 && !shape.tank && (h.tank || 0) >= 8) v += 12;
@@ -3436,7 +3380,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
         : first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
         : GOD_PICKS.includes(first.hero.name) ? 'M8 god pick: take it while it is open'
-        : m8Seen(first.hero).length ? `M8 winner took it after seeing ${m8Seen(first.hero).join(' and ')}`
         : m8(first.hero) ? `Contested at M8${first.flex ? ', and it can flex' : ''}`
         : first.contested ? `Contested: picked or banned in ${Math.min(100, Math.round(((first.hero.br || 0) + (first.hero.pr || 0)) * 100))}% of games${first.flex ? ', and it can flex' : ''}`
         : first.flex && openLanesFor(picksOf(mySide)).length > take.length ? `Flex pick (${getHero(first.hero.name).viableRoles.join(' or ')}): keeps your lanes hidden`
@@ -3445,8 +3388,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : nuance ? nuance.short
         : `Best ${first.lane} for this comp`;
       const myLane = lanes.find(m => m.lane === first.lane && m.verdict === 'lose');
-      const warn = m8ShapeWarn() ? m8ShapeWarn()
-        : myLane ? `${first.lane}: loses to ${names(myLane.foes)}`
+      const warn = myLane ? `${first.lane}: loses to ${names(myLane.foes)}`
         : first.open.length ? `They can still answer with ${names(first.open.slice(0, 2))}`
         : (laneWarn || flexWarn);
       const head = `Take ${take.map(x => escHtml(x.hero.name)).join(' + ')}`;
