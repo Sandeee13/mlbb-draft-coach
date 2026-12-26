@@ -78,6 +78,12 @@ Key upgrades from v20:
 - **Aligned Goal Comp Optimizer & Matchup Odds:** `computeGoalComp()` and `evaluateTeamOdds()` now use the same Meta-First Trifecta weights (meta odds edge widened to `±8%`, nuance capped at `±10%`).
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
+## Tournament bans
+Bans alternate one at a time with no duplicates: 1st pick opens the first ban phase, 2nd pick opens the second.
+
+## Custom Draft mode
+Same order as Tournament (3 bans each, 6 picks, 2 bans each, 4 picks), but the two teams ban at the same time and may ban the same hero.
+
 ## Shared comfort setup (one time)
 Comfort ratings and the pinned comp are shared by everyone who opens the site. Render's free plan erases local files on restart, so connect a free database:
 1. Sign up at upstash.com and create a Redis database (pick Singapore if offered).

@@ -491,6 +491,7 @@
     </div>
     <div class="top-controls">
       <select id="modeSelect" onchange="changeMode(this.value)">
+        <option value="custom">Custom Draft (10 Ban)</option>
         <option value="mpl">Tournament (10 Ban)</option>
         <option value="ranked">Ranked (10 Ban)</option>
       </select>
@@ -614,6 +615,9 @@
         { type:'pick', side:'red', idx:4 }
       ]
     };
+
+    // Custom Draft: same order as Tournament, but both teams ban at the same time, so they can ban the same hero.
+    SEQUENCES.custom = SEQUENCES.mpl;
 
     // Whole-comp nuance counter rules (matches candidate's cTools vs enemy comp's stacked eTraits)
     const NUANCE_RULES = [
@@ -788,7 +792,7 @@
       if (undoStack.length > 50) undoStack.shift();
     }
     function saveDraft() {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, state, mySide, pinnedCompId, undoStack })); } catch {}
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 2, mode, state, mySide, pinnedCompId, undoStack })); } catch {}
       document.getElementById('undoBtn').disabled = !undoStack.length;
       document.getElementById('modeSelect').value = mode;
       showMySide();
@@ -806,6 +810,8 @@
       try {
         const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
         if (!useDraft(d)) return;
+        // Drafts saved before Custom became the default move to it once.
+        if (d.v !== 2) mode = 'custom';
         mySide = d.mySide === 'red' ? 'red' : 'blue';
         pinnedCompId = d.pinnedCompId || null;
         undoStack = Array.isArray(d.undoStack) ? d.undoStack : [];
@@ -833,7 +839,7 @@
     });
     new MutationObserver(enhanceTappables).observe(document.body, { childList: true, subtree: true });
 
-    let mode = 'mpl';
+    let mode = 'custom';
     let mySide = 'blue';
     let pinnedCompId = null;
     let recViewMode = 'active'; // 'active' | 'my' (matters when it is enemy's turn)
@@ -900,8 +906,19 @@
     function getUsed() {
       return new Set([...state.blueBans, ...state.redBans, ...state.bluePicks, ...state.redPicks].filter(Boolean));
     }
-    // Each team enters all of a phase's bans at once, not alternating. Yours come first.
+    // Heroes that can't be chosen for the current turn.
+    function blockedNow() {
+      const step = getStep();
+      if (mode !== 'custom' || step?.type !== 'ban') return getUsed();
+      // The other team's bans from this same phase are hidden while we ban, so they don't block.
+      const other = otherSide(step.side), firstPhase = step.idx < 3;
+      const bans = side => state[side + 'Bans'].filter((n, i) => n && !(side === other && (i < 3) === firstPhase));
+      return new Set([...bans('blue'), ...bans('red'), ...state.bluePicks, ...state.redPicks].filter(Boolean));
+    }
+    // Tournament bans alternate one at a time, as listed. In the other modes each team enters
+    // all of a phase's bans at once, yours first.
     function sequence() {
+      if (mode === 'mpl') return SEQUENCES.mpl;
       const out = [];
       let bans = [];
       const flush = () => {
@@ -935,7 +952,7 @@
 
     function assignHero(name) {
       const step = getStep();
-      if (!step || getUsed().has(name)) return;
+      if (!step || blockedNow().has(name)) return;
       pushUndo();
       const arr = step.type === 'ban' ? state[step.side + 'Bans'] : state[step.side + 'Picks'];
       arr[step.idx] = name;
@@ -2676,7 +2693,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const esh = analyzeTeamShape(enemies);
 
       // Candidate pool: hard-enforce legal flex-role assignment so NO impossible double-junglers!
-      let candidates = HEROES.filter(h => !used.has(h.name));
+      const blocked = isBanStep ? blockedNow() : used;
+      let candidates = HEROES.filter(h => !blocked.has(h.name));
       if (side === mySide) candidates = candidates.filter(h => !NEVER_SUGGEST.has(h.name));
       // God picks: with first pick we keep one (Kalea, so Yu Zhong keeps EXP) and ban the other. Picking second, we ban them.
       const weOpen = sequence().find(x => x.type === 'pick')?.side === mySide;
@@ -3109,8 +3127,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const phase = step ? step.type : 'done';
       const ours = step?.side === mySide;
       const title = !step ? 'Draft complete' : (ours ? `You ${phase}` : `Enemy ${phase}s`);
-      const left = phase === 'ban' ? ` • ${bansLeft()} left` : '';
-      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left;
+      const left = phase !== 'ban' ? '' : mode === 'mpl' ? ` • ban ${step.idx + 1} of 5` : ` • ${bansLeft()} left`;
+      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left + (mode === 'custom' && phase === 'ban' ? ' • same hero as the other team is OK' : '');
       const tab = document.getElementById('tab-draft');
       tab.dataset.phase = phase;
       tab.dataset.turn = !step ? '' : (ours ? 'ours' : 'theirs');
@@ -3242,7 +3260,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     function renderPool() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const step = getStep();
-      const used = getUsed();
+      const used = blockedNow();
       let lead = [], suggested = new Set();
       if (step && step.side === mySide) {
         const plan = step.type === 'pick' ? pickPlan() : null;
