@@ -1,5 +1,7 @@
 # Kodigo ni Shein v49
 
+> The Coach and Analytics tabs have been removed; notes below that mention them are history. Comfort ratings are per lane.
+
 - Sides are shown as First pick and Second pick.
 
 - Signature plan is fixed: Yu Zhong, Aulus, Xavier, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
@@ -56,7 +58,7 @@ Changes from v23:
 Changes from v22:
 - **Odds no longer cap at 75%:** a smooth curve replaces the hard limit, and the Best vs Enemy card shows its difference from the Goal Comp.
 - **Enemy look-ahead:** open strong counters are flagged, counted slightly against unlocked picks, and suggested for bans. Heroes in your planned comp are never suggested as bans.
-- **Player comfort** (Comps tab): Weak / OK / Main per hero, saved on this device only.
+- **Player comfort** (Comps tab): Weak / OK / Main per hero in each lane, shared by all phones (see Shared comfort setup).
 - **Swap reasons:** each difference from the Goal Comp is explained with the odds points it adds.
 
 ## Previous release (v22)
@@ -75,6 +77,15 @@ Key upgrades from v20:
 - **Meta-First Surface Order & Bans:** On reactive pick turns, `#1` is always the true highest-scoring pick, followed by the best **Trifecta (`M+C+N`)**, **Meta + Counter**, **Meta + Nuance (`META+N`)**, **Goal Comp**, and **Synergy** picks. Ban scoring now restores meta ban-rate priority (`0.75x banScore + 0.65x meta`).
 - **Aligned Goal Comp Optimizer & Matchup Odds:** `computeGoalComp()` and `evaluateTeamOdds()` now use the same Meta-First Trifecta weights (meta odds edge widened to `±8%`, nuance capped at `±10%`).
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
+
+## Shared comfort setup (one time)
+Comfort ratings and the pinned comp are shared by everyone who opens the site. Render's free plan erases local files on restart, so connect a free database:
+1. Sign up at upstash.com and create a Redis database (pick Singapore if offered).
+2. On the database page, open the REST section and copy `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+3. In Render, open your service, go to Environment, add both variables with those values, and save so it redeploys.
+4. Open the site on the phone that already has your comforts set, so it is the first to share them. The Comps tab should say "Shared with everyone who opens this site."
+
+Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
 1. Unzip `kodigo-ni-shein-v49-deploy.zip`.

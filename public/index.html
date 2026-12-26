@@ -253,7 +253,7 @@
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
       background: rgba(15, 22, 38, 0.96); backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
-      display: grid; grid-template-columns: repeat(4, 1fr);
+      display: grid; grid-template-columns: repeat(2, 1fr);
     }
     .bottom-nav button {
       border: none; border-radius: 0; background: transparent;
@@ -422,9 +422,6 @@
       .dx-ban.filled::after { top: 16px; }
       #heroGrid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px 4px; }
       .dx-hero .dx-face { width: 54px; height: 54px; }
-      #tab-analytics.active { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-      #tab-analytics .panel { margin: 0; }
-      #tab-analytics .panel:nth-child(-n+2) { grid-column: 1 / -1; }
     }
     #ourTeam .dx-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
     .dx-other { padding: 3px 8px; font-size: 11.5px; min-height: 28px; border-color: var(--gold); color: var(--gold); }
@@ -449,6 +446,13 @@
       #turnIcon, #turnTitle { font-size: 16px; }
       #turnSub { font-size: 12px; }
     }
+    .dx-order { display: flex; flex-basis: 100%; justify-content: center; }
+    .dx-order button { border-radius: 0; color: var(--muted); }
+    .dx-order button:first-child { border-radius: 8px 0 0 8px; }
+    .dx-order button:last-child { border-radius: 0 8px 8px 0; }
+    .dx-order button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #07101f; font-weight: 800; }
+    .dx-order button[aria-pressed="true"]::before { content: "✓ "; }
+    @media (max-height: 520px) { .dx-order { flex-basis: auto; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -473,8 +477,6 @@
 
   <nav class="bottom-nav">
     <button class="active" onclick="switchTab('draft', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Draft</button>
-    <button onclick="switchTab('coach', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Coach</button>
-    <button onclick="switchTab('analytics', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg>Analytics</button>
     <button onclick="switchTab('comps', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Comps</button>
   </nav>
 
@@ -490,7 +492,10 @@
         <div id="ourBans" class="dx-bans" aria-label="Your bans"></div>
         <div class="dx-center">
           <div class="dx-tools">
-            <button onclick="toggleMySide()" title="Switch between first and second pick"><strong id="mySideLabel">First pick</strong></button>
+            <div class="dx-order" role="group" aria-label="Are we first or second pick?">
+              <button data-side="blue" onclick="setMySide('blue')">We’re 1st</button>
+              <button data-side="red" onclick="setMySide('red')">We’re 2nd</button>
+            </div>
             <button id="poolBtn" onclick="togglePool()"></button>
             <button id="undoBtn" onclick="undoDraft()">Undo</button>
           </div>
@@ -511,71 +516,9 @@
       <div id="callBar" aria-live="polite"></div>
     </section>
 
-    <!-- COACH -->
-    <section id="tab-coach" class="tab-view">
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;">
-          <h2>Goal Comp & Meta-Trifecta Coach</h2>
-          <span id="coachTurnLabel"></span>
-        </div>
-        <div id="draftRead"></div>
-        <div class="dx-h">Comps</div>
-        <div id="coachGoalMount"></div>
-        <div class="section-head">
-          <h2 id="recTitle">Recommended</h2>
-          <div class="head-actions">
-            <button id="recViewBtn" class="btn-mini" style="display:none;" onclick="toggleRecView()"></button>
-            <span id="recHint">Tap to lock</span>
-          </div>
-        </div>
-        <div id="coachStrip" class="coach-strip"></div>
-        <div id="coachDiffLog"></div>
-        <div id="coachDetail"></div>
-      </div>
-    </section>
-
-    <!-- ANALYTICS -->
-    <section id="tab-analytics" class="tab-view">
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>Projected Matchup Odds</h2><span id="analyticsSideTag"></span></div>
-        <div id="analyticsOdds"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>Comp-Wide Counter Matrix</h2><span>Nuance & Archetype Edges</span></div>
-        <div id="compCounterMatrix"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>Team Balance</h2><span>1st pick vs 2nd pick</span></div>
-        <div id="analyticsBars"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>1. Engage & Initiation Check</h2></div>
-        <div id="engageAudit"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>2. Phase Curve Mapping</h2><span>Early / Mid / Late</span></div>
-        <div id="phaseCurve"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>3. Pickoff vs Teamfight Identity</h2></div>
-        <div id="identityAudit"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>4. Lane-Priority Forecast</h2><span>Early Push & River</span></div>
-        <div id="laneForecast"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>5. Lane Coverage & Flex Ambiguity</h2></div>
-        <div id="laneCoverage"></div>
-      </div>
-      <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>6. Threat Exposure & Comp Audit</h2></div>
-        <div id="threatAudit"></div>
-      </div>
-    </section>
-
     <!-- COMPS -->
     <section id="tab-comps" class="tab-view">
+      <p id="teamStatus" class="muted-note" role="status" style="margin:2px 2px 10px;">Loading team settings…</p>
       <div class="panel">
         <div class="section-head" style="margin-top:0;"><h2>Player Comfort</h2><span>Weak picks are avoided</span></div>
         <div id="comfortList"></div>
@@ -827,7 +770,7 @@
       document.getElementById('undoBtn').disabled = !undoStack.length;
       document.getElementById('poolBtn').textContent = `Pool: ${poolOn ? 'On' : 'Off'}`;
       document.getElementById('modeSelect').value = mode;
-      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'First pick' : 'Second pick';
+      showMySide();
     }
     // Ignore anything saved that does not fit the current format.
     function useDraft(d) {
@@ -922,18 +865,13 @@
       goalLockMode = 'auto';
       render();
     }
-    function toggleMySide() {
-      mySide = mySide === 'blue' ? 'red' : 'blue';
-      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'First pick' : 'Second pick';
+    function setMySide(side) {
+      if (side === mySide) return;
+      mySide = side;
       render();
     }
-    function toggleRecView() {
-      recViewMode = recViewMode === 'active' ? 'my' : 'active';
-      renderCoach();
-    }
-    function toggleGoalLock() {
-      goalLockMode = goalLockMode === 'auto' ? 'keep' : 'auto';
-      render();
+    function showMySide() {
+      document.querySelectorAll('.dx-order button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === mySide));
     }
     function forceUpgradeGoal() {
       goalLockMode = 'auto';
@@ -1612,23 +1550,85 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const CORE_EDGE = 1.0;
 
     // --- PLAYER COMFORT (1 = weak, 2 = OK, 3 = main) ---
-    const COMFORT_KEY = 'mlbb_comfort_v1';
+    const COMFORT_KEY = 'mlbb_comfort_v2';   // saved per lane: "Roam:Belerick"
     const COMFORT_ODDS = { 1: -4, 2: 0, 3: 1.5 };     // odds points, used when choosing comps
     const COMFORT_SCORE = { 1: -35, 2: 0, 3: 12 };    // score points, used in the pick list
     let comfort = {};
-    try { comfort = JSON.parse(localStorage.getItem(COMFORT_KEY)) || {}; } catch {}
-    const comfortOf = (side, h) => side === mySide ? (comfort[h.name] || 2) : 2;
-    function setComfort(name, level) {
-      if (level === 2) delete comfort[name]; else comfort[name] = level;
+    try {
+      const saved = localStorage.getItem(COMFORT_KEY);
+      if (saved) comfort = JSON.parse(saved) || {};
+      else {
+        // Carry over old ratings only for one-lane heroes; for the others the lane is unknown.
+        const old = JSON.parse(localStorage.getItem('mlbb_comfort_v1')) || {};
+        Object.entries(old).forEach(([n, v]) => { if (TEAM_ROLES[n]?.length === 1) comfort[`${TEAM_ROLES[n][0]}:${n}`] = v; });
+      }
+    } catch {}
+    const comfortOf = (side, h, lane) => side === mySide ? (comfort[`${lane}:${h.name}`] || 2) : 2;
+    function setComfort(lane, name, level) {
+      const key = `${lane}:${name}`;
+      if (level === 2) delete comfort[key]; else comfort[key] = level;
       try { localStorage.setItem(COMFORT_KEY, JSON.stringify(comfort)); } catch {}
       render();
+      shareChange({ comfort: { [key]: level } });
     }
     function renderComfort() {
       document.getElementById('comfortList').innerHTML = ALL_ROLES.map(lane => `
         <div class="comfort-lane">${lane}</div>
         ${(TEAM_POOL[lane] || '').split(',').filter(Boolean).map(n => `<div class="comfort-row"><span>${escHtml(n)}</span><span>
-          ${[[1,'Weak'],[2,'OK'],[3,'Main']].map(([v, t]) => `<button class="btn-mini ${(comfort[n] || 2) === v ? 'active' : ''}" aria-pressed="${(comfort[n] || 2) === v}" onclick="setComfort('${escAttr(n)}',${v})">${t}</button>`).join(' ')}
+          ${[[1,'Weak'],[2,'OK'],[3,'Main']].map(([v, t]) => `<button class="btn-mini ${(comfort[`${lane}:${n}`] || 2) === v ? 'active' : ''}" aria-pressed="${(comfort[`${lane}:${n}`] || 2) === v}" onclick="setComfort('${lane}','${escAttr(n)}',${v})">${t}</button>`).join(' ')}
         </span></div>`).join('')}`).join('');
+    }
+
+    // --- TEAM SYNC: comfort and pinned comp are shared by every phone ---
+    const PENDING_KEY = 'kodigo_pending_v1';   // changes not yet confirmed by the server
+    let pending = { comfort: {} };
+    try { pending = JSON.parse(localStorage.getItem(PENDING_KEY)) || pending; } catch {}
+    let teamQueue = Promise.resolve();
+    const savePending = () => { try { localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch {} };
+    const teamNote = text => { document.getElementById('teamStatus').textContent = text; };
+
+    async function teamRequest(body) {
+      const res = await fetch('/api/team', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+      if (!res.ok) throw new Error('Unavailable');
+      return res.json();
+    }
+    async function runTeamSync() {
+      try {
+        let data = await teamRequest();
+        if (!data.initialized && (Object.keys(comfort).length || pinnedCompId)) {
+          // Empty server: the first phone that has settings shares them. A blank phone never claims it.
+          await teamRequest({ seed: true, comfort, pinned: pinnedCompId });
+          data = await teamRequest();
+        }
+        if (Object.keys(pending.comfort).length || 'pinned' in pending) {
+          await teamRequest(pending);
+          pending = { comfort: {} };
+          savePending();
+          data = await teamRequest();
+        }
+        // Anything tapped while we were waiting stays on top and goes out on the next run.
+        const next = { ...data.comfort };
+        Object.entries(pending.comfort).forEach(([k, v]) => { if (v === 2) delete next[k]; else next[k] = v; });
+        const pin = 'pinned' in pending ? pending.pinned : data.pinned;
+        const same = pin === pinnedCompId && Object.keys(next).length === Object.keys(comfort).length && Object.entries(next).every(([k, v]) => comfort[k] === v);
+        if (!same) {
+          comfort = next;
+          pinnedCompId = pin;
+          try { localStorage.setItem(COMFORT_KEY, JSON.stringify(comfort)); } catch {}
+          render();
+        }
+        teamNote(data.durable ? 'Shared with everyone who opens this site.' : 'Shared for now, but a server restart will erase it. Ask whoever set up the site to connect storage.');
+      } catch {
+        teamNote('Not shared yet: the server can’t be reached. Changes are kept on this phone and sent later.');
+      }
+    }
+    // One request at a time, so an older answer never lands on top of a newer change.
+    const syncTeam = () => (teamQueue = teamQueue.then(runTeamSync));
+    function shareChange(change) {
+      if (change.comfort) Object.assign(pending.comfort, change.comfort);
+      if ('pinned' in change) pending.pinned = change.pinned;
+      savePending();
+      syncTeam();
     }
 
     // --- ENEMY LOOK-AHEAD ---
@@ -1672,7 +1672,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (hit) why.push(hit.short.charAt(0).toLowerCase() + hit.short.slice(1));
         const countered = h => enemies.filter(e => counterWeight(e, h) > 0);
         if (countered(old).length > countered(hero).length) why.push(`${old.name} is countered by ${countered(old).slice(0, 2).map(e => e.name).join(', ')}`);
-        if (comfortOf(side, hero) > comfortOf(side, old)) why.push('your team is more comfortable on it');
+        if (comfortOf(side, hero, r) > comfortOf(side, old, r)) why.push('your team is more comfortable on it');
         if (openCounters(old, side).length > openCounters(hero, side).length) why.push('fewer counters left for the enemy');
         const syn = h => others.reduce((t, a) => t + synWeight(a, h), 0);
         if (syn(hero) > syn(old)) why.push('better synergy');
@@ -1799,7 +1799,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const used = getUsed();
       const team = ALL_ROLES.map(r => best.byRole[r]).filter(Boolean);
       const value = (t, lane, h) => evaluateTeamOdds(t, enemies).objectiveScore
-        + COMFORT_ODDS[comfortOf(mySide, h)]
+        + COMFORT_ODDS[comfortOf(mySide, h, lane)]
         + (best.counterMode && poolOn && TEAM_CORE.includes(h.name) && !(h.name === 'Yu Zhong' && duoOpen()) ? CORE_EDGE : 0)
         + (best.counterMode ? laneBonus(lane, h, enemyInfo) : 0);
 
@@ -1911,11 +1911,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       return hit ? { name: hit[1], how: hit[2] } : { name: 'Unclear', how: 'No defined way to win yet' };
     }
     const clamp01 = v => Math.max(0, Math.min(1, v));
-    function frameworkScore(h, team, enemies, side = mySide) {
+    function frameworkScore(h, team, enemies, side = mySide, lane) {
       const others = team.filter(x => x.name !== h.name);
       const open = 5 - others.length;
       const w = open <= 2 ? FW_LATE : FW_WEIGHTS;
-      const set = side === mySide ? comfortOf(side, h) : 2;
+      const set = side === mySide ? comfortOf(side, h, lane) : 2;
       const missing = COMP_NEEDS.filter(n => !n[2](others));
       const adds = missing.filter(n => n[2]([...others, h])).map(n => n[0]);
       const beats = enemies.filter(e => counterWeight(h, e) > 0);
@@ -1951,40 +1951,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         matchup: f.beats.length ? `Good into ${names(f.beats.slice(0, 2))}` : f.nuance.hits[0] ? f.nuance.hits[0].short : 'No edge yet',
         weakness: f.losesTo.length ? `Loses to ${names(f.losesTo.slice(0, 2))}` : open.length ? `${names(open)} can still answer it` : 'No listed counter open'
       };
-    }
-    function buildFrameworkHtml() {
-      const team = ALL_ROLES.map(r => currentBestComp?.byRole[r]).filter(Boolean);
-      if (!team.length) return '';
-      const enemies = picksOf(otherSide(mySide));
-      const locked = new Set(picksOf(mySide).map(h => h.name));
-      const sh = analyzeTeamShape(team), win = winCondition(team);
-      const covered = COMP_NEEDS.map(n => [n, n[2](team)]);
-      const has = k => covered.find(c => c[0][0] === k)[1];
-      const who = f => { const l = team.filter(f); return l.length ? names(l.slice(0, 3)) : ''; };
-      const row = (q, a, ok) => `<div class="audit-item ${ok ? 'info' : 'warn'}" style="margin-bottom:4px;font-size:12px;padding:5px 8px;"><strong>${q}</strong> ${escHtml(a)}</div>`;
-      const q = (ask, names_, gap) => row(ask, names_ || gap, Boolean(names_));
-      const foe = enemies.length ? analyzeTeamShape(enemies) : null;
-      const later = (mine, theirs) => !foe ? 'Waiting for enemy picks' : mine > theirs + 0.2 ? 'You' : theirs > mine + 0.2 ? 'Enemy' : 'Even';
-      const cards = team.filter(h => !locked.has(h.name)).map(h => {
-        const c = draftCard(h, team, enemies);
-        return `<div class="list-item"><strong>${escHtml(h.name)}</strong><div style="font-size:12px;color:#cbd5e1;">Purpose: ${escHtml(c.purpose)}<br>Synergy: ${escHtml(c.synergy)}<br>Matchup: ${escHtml(c.matchup)}<br>Weakness: ${escHtml(c.weakness)}</div></div>`;
-      }).join('');
-      return `<div style="margin-bottom:12px;">
-        <div class="section-head" style="margin-top:0;"><h2>Win condition: ${escHtml(win.name)}</h2></div>
-        <div style="font-size:12.5px;margin-bottom:8px;">${escHtml(win.how)}</div>
-        ${row(`Covered ${covered.filter(c => c[1]).length}/10.`, covered.some(c => !c[1]) ? `Missing: ${covered.filter(c => !c[1]).map(c => `${c[0][0]} (${c[0][1]})`).join(', ')}` : 'Nothing missing', covered.every(c => c[1]))}
-        <div class="section-head"><h2>Final check</h2><span>Planned five</span></div>
-        ${q('How do we initiate?', who(h => h.engage?.primary), 'No reliable engage')}
-        ${q('Their frontline?', who(h => h.role === 'Gold' || (h.cTools?.tank_melter || 0) >= 2), 'No clear tank damage')}
-        ${q('Their backline?', who(h => h.eTraits?.includes('dive_backline')), 'No dive; rely on picks')}
-        ${q('Protect carries?', who(h => h.engage?.disengage), 'No peel')}
-        ${row('Early objectives?', later(sh.early, foe?.early), has('Objective control'))}
-        ${row('Prolonged fights?', who(h => (h.tank || 0) >= 7) ? `Durable: ${who(h => (h.tank || 0) >= 7)}` : 'Too fragile to extend', Boolean(who(h => (h.tank || 0) >= 7)))}
-        ${row('Late game?', later(sh.late, foe?.late), !foe || sh.late + 0.2 >= foe.late)}
-        ${q('If we fall behind?', has('Wave clear') ? `Defend with wave clear${has('Peel') ? ' and peel' : ''}` : '', 'Little to stall with')}
-        ${q('Can we execute it?', team.every(h => TEAM_ROLES[h.name] && comfortOf(mySide, h) > 1) ? 'All in your pool' : '', `Check comfort: ${names(team.filter(h => !TEAM_ROLES[h.name] || comfortOf(mySide, h) === 1))}`)}
-        ${cards ? `<div class="section-head"><h2>Why each pick</h2></div>${cards}` : ''}
-      </div>`;
     }
 
     // --- LOOK-AHEAD ---
@@ -2022,7 +1988,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const pool = answer.length >= count && planned ? [planned] : candidatesFor(mySide, lane, used)
             .filter(h => (h.name !== 'Ixia' || hasSetter(team)) && (h === planned || !['Rafaela', 'Fredrinn', 'Yi Sun-shin', 'Freya'].includes(h.name)));
           for (const h of pool) {
-            const v = evaluateTeamOdds([...team, h], enemies).objectiveScore + frameworkScore(h, team, enemies).total * 0.12;
+            const v = evaluateTeamOdds([...team, h], enemies).objectiveScore + frameworkScore(h, team, enemies, mySide, lane).total * 0.12;
             if (!best || v > best.v) best = { v, h, lane };
           }
         }
@@ -2084,11 +2050,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (l.reply.length) bits.push(`they likely take ${names(l.reply)}`);
       if (l.answer.length) bits.push(`you answer with ${names(l.answer)}`);
       return bits.join(', then ');
-    }
-    function buildLookAheadHtml() {
-      const plan = pickPlan();
-      if (!plan?.ahead) return '';
-      return `<div style="margin-bottom:12px;"><div class="section-head" style="margin-top:0;"><h2>Look-ahead</h2><span>Estimated odds</span></div>${plan.ahead.lines.slice(0, 4).map(l => `<div class="list-item"><strong>${escHtml(names(l.heroes))}</strong> • ${l.value.toFixed(1)}%${l === plan.ahead.chosen ? ' • suggested' : ''}<div style="font-size:12px;color:#cbd5e1;">${escHtml(lookAheadText(l))}${l.worst.reply.length ? `<br>Worst case: ${escHtml(names(l.worst.reply))} (${l.worst.odds.toFixed(1)}%)` : ''}</div></div>`).join('')}</div>`;
     }
 
     // --- DENIAL PICKS ---
@@ -2172,7 +2133,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (!exposure.has(h.name)) exposure.set(h.name, exposureCost(openCounters(h, side), side));
         return exposure.get(h.name);
       };
-      const edgeOf = h => coreEdge(h) + (side === mySide ? (PLAYER_ORDER[h.name] || 0) / 8 : 0) + COMFORT_ODDS[comfortOf(side, h)] - exposureOf(h);
+      const edgeOf = (h, lane) => coreEdge(h) + (side === mySide ? (PLAYER_ORDER[h.name] || 0) / 8 : 0) + COMFORT_ODDS[comfortOf(side, h, lane)] - exposureOf(h);
 
       // Candidate scoring inside Goal Comp (Meta-First Trifecta: Meta + Counter + Nuance!)
       const candidateGain = (h, curTeam, curEnemies, role) => {
@@ -2239,14 +2200,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           score += 10; if (!reasons.length) reasons.push('flex anchor');
         }
         if (pinned && pinned.heroes.includes(h.name)) score += 16;
-        score += COMFORT_SCORE[comfortOf(side, h)];
+        score += COMFORT_SCORE[comfortOf(side, h, role)];
 
         // Slight preference for primary lane over flex unless flex has higher counter impact
         if (role && h.role !== role) score -= 2;
         if (role) score += laneEdge(role, h) * 8;
 
         // The draft framework is the foundation; the matchup detail above only fine-tunes it.
-        const fw = frameworkScore(h, curTeam, curEnemies, side);
+        const fw = frameworkScore(h, curTeam, curEnemies, side, role);
         score = fw.total + score * 0.15;
 
         return { score, reason: reasons.slice(0, 2).join(' • ') || (h.viableRoles?.length > 1 ? 'flex fit' : (h.tier ? `${h.tier} tier` : 'fit')) };
@@ -2344,7 +2305,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
             // Include soft synergy+meta tiebreak so equally-odd options pick higher-impact kits
             const curCG = candidateGain(curH, others, enemies, r);
             let bestH = curH;
-            let bestObj = curEv.objectiveScore + curCG.score * tieWeight + edgeOf(curH) + laneEdge(r, curH);
+            let bestObj = curEv.objectiveScore + curCG.score * tieWeight + edgeOf(curH, r) + laneEdge(r, curH);
             let bestWhy = roleRationale[r];
 
             const pool = candidatesFor(side, r, used).filter(h => !others.some(o => o.name === h.name));
@@ -2353,7 +2314,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
               const cg = candidateGain(h, others, enemies, r);
               if (!counterMode && cg.score < curCG.score - 22) continue; // fast prune (goal plan only: it can hide counters)
               const ev = evaluateTeamOdds([...others, h], enemies);
-              const obj = ev.objectiveScore + cg.score * tieWeight + edgeOf(h) + laneEdge(r, h);
+              const obj = ev.objectiveScore + cg.score * tieWeight + edgeOf(h, r) + laneEdge(r, h);
               if (obj > bestObj + 0.12) {
                 bestObj = obj;
                 bestH = h;
@@ -2371,14 +2332,18 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
 
         // Two-slot swaps: finds pairs that only pay off together (synergy, damage split, engage + follow-up).
         if (counterMode) {
-          const teamObj = team => evaluateTeamOdds(team, enemies).objectiveScore
-            + team.reduce((t, h) => t + edgeOf(h) + candidateGain(h, team.filter(x => x !== h), enemies, null).score * tieWeight, 0);
+          const teamObj = (team, moved = {}) => evaluateTeamOdds(team, enemies).objectiveScore
+            + team.reduce((t, h) => {
+              const lane = moved[h.name] || ALL_ROLES.find(r => byRole[r]?.name === h.name);
+              return t + edgeOf(h, lane) + candidateGain(h, team.filter(x => x !== h), enemies, null).score * tieWeight
+                + COMFORT_SCORE[comfortOf(side, h, lane)] * tieWeight;
+            }, 0);
           const shortlist = {};
           for (const r of unlockedRoles) {
             shortlist[r] = candidatesFor(side, r, used)
               .map(h => {
                 const others = ALL_ROLES.map(rr => rr === r ? null : byRole[rr]).filter(x => x && x.name !== h.name);
-                return { h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) + laneEdge(r, h) + candidateGain(h, others, enemies, r).score * tieWeight };
+                return { h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, r) + laneEdge(r, h) + candidateGain(h, others, enemies, r).score * tieWeight };
               })
               .sort((a, b) => b.v - a.v).slice(0, 14).map(x => x.h);
           }
@@ -2394,7 +2359,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
                   if (taken.has(a.name)) continue;
                   for (const b of shortlist[r2]) {
                     if (a.name === b.name || taken.has(b.name)) continue;
-                    const obj = teamObj([...rest, a, b]) + lanesNow
+                    const obj = teamObj([...rest, a, b], { [a.name]: r1, [b.name]: r2 }) + lanesNow
                       - laneEdge(r1, byRole[r1]) - laneEdge(r2, byRole[r2]) + laneEdge(r1, a) + laneEdge(r2, b);
                     if (obj > top.obj) top = { obj, swap: [r1, a, r2, b] };
                   }
@@ -2430,7 +2395,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const others = five.filter(h => h !== byRole[r]);
           for (const h of candidatesFor(side, r, used)) {
             if (!FRONTLINE.has(h.name) || others.some(o => o.name === h.name)) continue;
-            const v = evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) + laneEdge(r, h) + candidateGain(h, others, enemies, r).score * 0.045;
+            const v = evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, r) + laneEdge(r, h) + candidateGain(h, others, enemies, r).score * 0.045;
             if (!fix || v > fix.v) fix = { r, h, v };
           }
         }
@@ -2450,7 +2415,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
             let top = -1e9;
             for (const h of candidatesFor(side, 'Roam', used)) {
               if (!CLEAR_ROAM.has(h.name) || taken(h.name)) continue;
-              const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Roam && x !== byRole.Mid), rafa, h], enemies).objectiveScore + edgeOf(h);
+              const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Roam && x !== byRole.Mid), rafa, h], enemies).objectiveScore + edgeOf(h, 'Roam');
               if (v > top) { top = v; roam = h; }
             }
           }
@@ -2465,7 +2430,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           let top = null;
           for (const h of candidatesFor(side, 'Mid', used)) {
             if (h.name === 'Rafaela' || taken(h.name)) continue;
-            const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Mid), h], enemies).objectiveScore + edgeOf(h);
+            const v = evaluateTeamOdds([...planned.filter(x => x !== byRole.Mid), h], enemies).objectiveScore + edgeOf(h, 'Mid');
             if (!top || v > top.v) top = { h, v };
           }
           if (top) { byRole.Mid = top.h; roleRationale.Mid = 'Rafaela needs a tank jungler and a clearing roamer'; }
@@ -2476,7 +2441,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const YSS = 'Yi Sun-shin';
         const best = (lane, skip) => candidatesFor(side, lane, used)
           .filter(h => h.name !== skip && !ALL_ROLES.some(r => r !== lane && byRole[r]?.name === h.name))
-          .map(h => ({ h, v: evaluateTeamOdds([...ALL_ROLES.filter(r => r !== lane).map(r => byRole[r]).filter(Boolean), h], enemies).objectiveScore + edgeOf(h) }))
+          .map(h => ({ h, v: evaluateTeamOdds([...ALL_ROLES.filter(r => r !== lane).map(r => byRole[r]).filter(Boolean), h], enemies).objectiveScore + edgeOf(h, lane) }))
           .sort((a, b) => b.v - a.v)[0]?.h;
         const put = (lane, h, why) => { if (h) { byRole[lane] = h; roleRationale[lane] = why; } else delete byRole[lane]; };
         if (byRole.Jungle?.name === YSS && byRole.Gold?.name !== 'Freya') {
@@ -2508,7 +2473,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const others = ALL_ROLES.filter(r => r !== 'Gold').map(r => byRole[r]).filter(Boolean);
         const next = candidatesFor(side, 'Gold', used)
           .filter(h => !['Ixia', 'Freya'].includes(h.name) && !others.some(o => o.name === h.name))
-          .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) }))
+          .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, 'Gold') }))
           .sort((a, b) => b.v - a.v)[0];
         if (next) { byRole.Gold = next.h; roleRationale.Gold = 'Ixia needs a setter'; }
       }
@@ -2529,7 +2494,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const halfLocked = Object.keys(pair).some(l => lockedAssign[l]);
           // Starting a pair they can break is a risk.
           const exposed = halfLocked ? 0 : Math.min(...names.map(n => predictEnemy(side).byName.get(n)?.p || 0));
-          return { pair, v: (halfLocked ? 1000 : 0) - exposed * 40 + (hasTank(team) ? 0 : -6) + evaluateTeamOdds(team, enemies).objectiveScore + Object.values(pair).reduce((t, h) => t + edgeOf(h), 0) };
+          return { pair, v: (halfLocked ? 1000 : 0) - exposed * 40 + (hasTank(team) ? 0 : -6) + evaluateTeamOdds(team, enemies).objectiveScore + Object.entries(pair).reduce((t, [l, h]) => t + edgeOf(h, l), 0) };
         }).filter(Boolean).sort((a, b) => b.v - a.v);
         if (options[0]) for (const [lane, h] of Object.entries(options[0].pair)) {
           // Don't leave the same hero sitting in a second lane.
@@ -2541,7 +2506,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           if (byRole[lane] || lockedAssign[lane]) continue;
           const next = candidatesFor(side, lane, used)
             .filter(h => !['Freya', 'Yi Sun-shin', 'Ixia'].includes(h.name) && !fiveNow().some(x => x.name === h.name))
-            .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+            .sort((a, b) => edgeOf(b, lane) - edgeOf(a, lane))[0];
           if (next) byRole[lane] = next;
         }
       }
@@ -2553,8 +2518,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const edge = h => foe ? counterWeight(h, foe) - counterWeight(foe, h) : 0;
         const best = candidatesFor(side, 'EXP', used)
           .filter(h => !others.some(o => o.name === h.name))
-          .map(h => ({ h, edge: edge(h), v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h)
-            + frameworkScore(h, others, enemies).total * 0.12 + (hasTank([...others, h]) ? 0 : -6) }))
+          .map(h => ({ h, edge: edge(h), v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, 'EXP')
+            + frameworkScore(h, others, enemies, side, 'EXP').total * 0.12 + (hasTank([...others, h]) ? 0 : -6) }))
           .sort((a, b) => b.edge - a.edge || b.v - a.v)[0];
         if (best) { byRole.EXP = best.h; roleRationale.EXP = best.edge > 0 ? `Counters their ${foe.name}` : foe ? `No clear counter to their ${foe.name}` : 'Their EXP laner is not shown yet'; }
       }
@@ -2567,7 +2532,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
             if (lockedAssign[lane] || (byRole[lane]?.name === 'Yu Zhong' && !duoOpen()) || GOD_PICKS.includes(byRole[lane]?.name)) continue;
             const free = new Set(used); if (!getUsed().has('Fredrinn')) free.delete('Fredrinn');
             const tank = candidatesFor(side, lane, free).filter(h => FRONTLINE.has(h.name) && !fiveNow().some(x => x.name === h.name))
-              .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+              .sort((a, b) => edgeOf(b, lane) - edgeOf(a, lane))[0];
             if (tank) { byRole[lane] = tank; roleRationale[lane] = 'Tank for the duo'; break; }
           }
         }
@@ -2598,7 +2563,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           if (byRole[lane] || lockedAssign[lane]) continue;
           const next = candidatesFor(side, lane, used)
             .filter(h => !['Freya', 'Yi Sun-shin', 'Ixia', 'Fredrinn', 'Rafaela'].includes(h.name) && !ALL_ROLES.some(r => byRole[r]?.name === h.name))
-            .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+            .sort((a, b) => edgeOf(b, lane) - edgeOf(a, lane))[0];
           if (next) byRole[lane] = next;
         }
       }
@@ -2759,10 +2724,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const curGoalOdds = activeGoal?.winOdds || 50;
 
       const scored = candidates.map(h => {
-        // Framework points dominate the pick score; see frameworkScore().
-        const fwBase = isBanStep ? 0 : frameworkScore(h, allies, enemies, side).total * 2;
-        const meta = getMetaInfo(h);
         const assignedRole = !isBanStep ? (getLegalOpenRoleFor(allies, h) || h.role) : h.role;
+        // Framework points dominate the pick score; see frameworkScore().
+        const fwBase = isBanStep ? 0 : frameworkScore(h, allies, enemies, side, assignedRole).total * 2;
+        const meta = getMetaInfo(h);
         const isFlexSlot = !isBanStep && assignedRole !== h.role;
         const isFlexHero = (h.viableRoles?.length || 1) >= 2;
 
@@ -3021,7 +2986,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           chips.push({ cls:'g', txt: `Pinned: ${pinned.name}` });
         }
 
-        const level = comfortOf(side, h);
+        const level = comfortOf(side, h, assignedRole);
         if (level !== 2) {
           score += COMFORT_SCORE[level];
           chips.push({ cls: level === 3 ? 'g' : 'w', txt: level === 3 ? 'Team main' : 'Weak comfort' });
@@ -3148,7 +3113,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const tab = document.getElementById('tab-draft');
       tab.dataset.phase = phase;
       tab.dataset.turn = !step ? '' : (ours ? 'ours' : 'theirs');
-      document.getElementById('coachTurnLabel').textContent = step ? `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}` : 'DRAFT COMPLETE';
       document.getElementById('turnIcon').textContent = { ban: '⊘', pick: '✓', done: '' }[phase];
       document.getElementById('turnTitle').textContent = title;
       document.getElementById('turnSub').textContent = hint;
@@ -3208,7 +3172,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const chips = list => list.map(h => `<button class="dx-chip" onclick="assignHero('${escAttr(h.name)}')">${escHtml(h.name)}</button>`).join(' ');
 
       if (!step) {
-        return show('Draft complete', 'Open Analytics for the full breakdown.', laneWarn);
+        return show('Draft complete', 'Tap a ban or pick to change it.', laneWarn);
       }
       if (step.type === 'ban') {
         if (step.side === mySide) {
@@ -3271,22 +3235,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       show(head, `${future ? `<span class="dx-later">If you do: ${escHtml(future)}</span><br>` : ''}<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, go(first.hero, 'Pick'));
     }
 
-    // Longer version of the same read, on the Coach tab.
-    function renderDraftRead() {
-      const el = document.getElementById('draftRead');
-      const step = getStep();
-      const plan = pickPlan();
-      const enemies = picksOf(otherSide(mySide));
-      const order = !plan ? '' : `<div class="dx-h">Pick order</div>${plan.items.map((x, i) =>
-        `<div class="audit-item">${i + 1}. <strong>${escHtml(x.hero.name)}</strong> (${x.lane})${x === plan.save ? ' • save for last' : ''}${x.risk >= 0.3 ? ' • contested' : ''}${x.drop > 0 && x.alt ? ` • next best ${escHtml(x.alt.name)} −${x.drop}%` : ''}${x.open.length ? ` • open counters: ${escHtml(names(x.open.slice(0, 2)))}` : ''}</div>`).join('')}`;
-      const label = { win: 'You have the counter', lose: 'They have the counter', even: 'No listed edge', unsure: 'Depends on their flex' };
-      const lanes = `<div class="dx-h">Lane matchups</div><table class="lane-table"><tr><th>Lane</th><th>You</th><th>Enemy</th><th>Edge</th></tr>${laneMatchups().map(m =>
-        `<tr><td>${m.lane}</td><td>${m.hero ? escHtml(m.hero.name) + (m.planned ? ' (plan)' : '') : '—'}</td><td>${m.foes.length ? escHtml(m.foes.map(h => h.name).join(' or ')) + (m.sure ? '' : '?') : 'open'}</td><td>${m.verdict ? label[m.verdict] : '—'}</td></tr>`).join('')}</table>`;
-      const likely = step && enemies.length < 5 ? `<div class="dx-h">Enemy likely next</div><div class="audit-item">${predictEnemy(mySide).list.slice(0, 5).map(x => `${escHtml(x.hero.name)} <small>(${(x.hero.viableRoles || [x.hero.role]).filter(r => openLanesFor(enemies).includes(r)).join('/')})</small>`).join(' • ')}</div>` : '';
-      const flex = possibleLanes(enemies).filter(x => x.lanes.length > 1);
-      const flexHtml = flex.length ? `<div class="dx-h">Enemy flex picks</div>${flex.map(x => `<div class="audit-item warn"><strong>${escHtml(x.hero.name)}</strong> could be ${x.lanes.join(' or ')}. Don't counter that lane too early.</div>`).join('')}` : '';
-      el.innerHTML = order + lanes + likely + flexHtml;
-    }
 
     // Hero circles. The likeliest taps for this turn come first.
     function renderPool() {
@@ -3316,303 +3264,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       document.getElementById('heroGrid').innerHTML = list.map(h => `<button class="dx-hero ${suggested.has(h.name) ? 'sel' : ''}" ${used.has(h.name) || !step ? 'disabled' : ''} onclick="assignHero('${escAttr(h.name)}')">${avatar(h)}<span>${escHtml(h.name)}</span></button>`).join('') || '<div class="muted-note">No hero matches.</div>';
     }
 
-    // isBest: the final comp card. Otherwise the team plan card, shown for reference once the enemy has picked.
-    function buildGoalCompHtml(compact = false, isBest = false) {
-      const gc = isBest ? currentBestComp : currentGoalComp;
-      if (!gc) return '';
-      const oddsCls = gc.winOdds >= 53 ? '' : (gc.winOdds >= 48 ? 'even' : 'behind');
-      const sideLabel = gc.side === 'blue' ? '1ST PICK' : '2ND PICK';
-      const slotsHtml = ALL_ROLES.map(r => {
-        const h = gc.byRole[r];
-        if (!h) return '';
-        const locked = gc.lockedRoles.has(r) && gc.lockedNames.has(h.name);
-        const isUp = isBest && lastDiffHighlight.has(r);
-        const cls = locked ? 'goal-slot locked' : (isUp ? 'goal-slot next-target upgraded' : 'goal-slot next-target');
-        const clickAttr = locked ? '' : `onclick="assignGoalHero('${escAttr(h.name)}')"`;
-        const flexTxt = h.role !== r ? ' ★' : '';
-        return `<div class="${cls}" ${clickAttr} title="${escHtml(gc.roleRationale[r] || '')}">
-          <div class="gs-top"><span>${r}${flexTxt}</span><span>${locked ? '✓' : (isUp ? 'NEW' : '')}</span></div>
-          <div class="gs-name">${escHtml(h.name)}</div>
-          ${isBest && !locked && openCounters(h, gc.side).length ? `<div class="gs-risk">⚠ ${escHtml(openCounters(h, gc.side).slice(0, 2).map(e => e.name).join(', '))}</div>` : ''}
-          ${!compact ? `<div class="gs-why">${escHtml(gc.roleRationale[r] || (locked ? 'Locked' : ''))}</div>` : ''}
-        </div>`;
-      }).join('');
 
-      const bd = gc.breakdown;
-      const pill = (lbl, v) => {
-        const cls = v > 0.05 ? 'pos' : (v < -0.05 ? 'neg' : '');
-        const sign = v > 0 ? '+' : '';
-        return `<span class="odds-pill ${cls}">${lbl} ${sign}${v}%</span>`;
-      };
 
-      const latest = !isBest ? null : (gc.latestDiffs && gc.latestDiffs[0] ? gc.latestDiffs[0] : (goalDiffLog[0] || null));
-      const diffHtml = latest ? `<div class="goal-diff-bar ${latest.type === 'PIVOT' ? 'pivot' : ''}">
-        <strong>${latest.type === 'PIVOT' ? 'BAN/PICK PIVOT' : 'UPGRADED'} (${latest.role}):</strong> ${escHtml(latest.from)} → <strong>${escHtml(latest.to)}</strong> ${latest.delta == null ? '' : `(${latest.delta >= 0 ? '+' : ''}${latest.delta}% odds)`} • ${escHtml(latest.reason)}
-      </div>` : '';
-
-      let versusHtml = '', swapHtml = '', riskHtml = '';
-      if (isBest) {
-        const diff = Math.round((gc.winOdds - currentGoalComp.winOdds) * 10) / 10;
-        const same = [...gc.names].every(n => currentGoalComp.names.has(n));
-        versusHtml = `<span class="odds-pill ${diff > 0 ? 'pos' : (diff < 0 ? 'neg' : '')}">${same ? 'Same heroes as Goal Comp' : `${diff > 0 ? '+' : ''}${diff}% vs Goal Comp`}</span>`;
-        swapHtml = explainSwaps().map(x => `<div class="swap-line"><strong>${escHtml(x.to)}</strong> over ${escHtml(x.from)}: ${escHtml(x.why)} <span class="${x.delta < 0 ? 'neg' : 'pos'}">${x.delta > 0 ? '+' : ''}${x.delta}%</span></div>`).join('');
-        const threats = new Map();
-        ALL_ROLES.map(r => gc.byRole[r]).filter(h => h && !gc.lockedNames.has(h.name)).forEach(h =>
-          openCounters(h, gc.side).forEach(e => threats.set(e.name, [...(threats.get(e.name) || []), h.name])));
-        const top = [...threats.entries()].sort((a, b) => b[1].length - a[1].length || getMetaInfo(getHero(b[0])).totalMeta - getMetaInfo(getHero(a[0])).totalMeta).slice(0, 3);
-        if (top.length) {
-          const canBan = getStep()?.type === 'ban';
-          riskHtml = `<div class="swap-line risk">⚠ ${canBan ? 'Consider banning' : 'Watch for'}: ${top.map(([n, v]) => `<strong>${escHtml(n)}</strong> (counters ${escHtml(v.slice(0, 2).join(', '))})`).join(' • ')}</div>`;
-        }
-      }
-
-      return `<div class="goal-comp-card">
-        <div class="goal-comp-head">
-          <div>
-            <div class="goal-comp-title">${isBest ? 'Best vs Enemy' : 'My Goal Comp'} (${sideLabel}) • ${escHtml(gc.identity)}</div>
-            <div class="goal-comp-sub">${isBest
-              ? 'Final pick guide • re-optimized against enemy picks'
-              : `${gc.anchor ? `Anchored on ${escHtml(gc.anchor)}` : 'Preview plan — locks on your Pick 1'} • ${goalLockMode === 'auto' ? 'Team plan, auto-updates' : 'Plan kept (changes only on bans)'}`}</div>
-          </div>
-          <div class="goal-comp-right">
-            ${gc.hasOdds ? `<span class="goal-comp-odds ${oddsCls}">${gc.winOdds.toFixed(1)}% Odds</span>` : `<span class="odds-pill">Odds after both teams pick</span>`}
-            ${versusHtml}
-            ${isBest ? '' : `<button class="btn-mini gold" onclick="forceUpgradeGoal()" title="Re-optimize the team plan">Upgrade</button>
-            <button class="btn-mini ${goalLockMode === 'keep' ? 'active' : ''}" onclick="toggleGoalLock()" title="Keep plan steady unless banned">${goalLockMode === 'keep' ? 'Kept' : 'Keep'}</button>`}
-          </div>
-        </div>
-        <div class="goal-comp-row">${slotsHtml}</div>
-        ${!compact && gc.hasOdds ? `<div class="odds-pills">
-          <span class="odds-pill">Base 50%</span>
-          ${pill('1v1', bd.direct)}
-          ${pill('Nuance', bd.nuance)}
-          ${pill('Syn', bd.synergy)}
-          ${pill('Comp', bd.quality)}
-          ${pill('Meta', bd.meta)}
-        </div>` : ''}
-        ${swapHtml}${riskHtml}
-        ${diffHtml}
-      </div>`;
-    }
-
-    function renderCoach() {
-      const step = getStep();
-      const coachGoalMount = document.getElementById('coachGoalMount');
-      const diffLogEl = document.getElementById('coachDiffLog');
-
-      // Once the enemy has a pick, the Best vs Enemy comp goes on top and the team plan sits below it.
-      const showBest = Boolean(currentBestComp?.counterMode);
-      coachGoalMount.innerHTML = buildLookAheadHtml() + buildFrameworkHtml() + (showBest ? buildGoalCompHtml(false, true) : '') + buildGoalCompHtml(false);
-
-      diffLogEl.innerHTML = goalDiffLog.length ? `<div style="margin-bottom:10px;">
-        <div style="font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Comp Change History</div>
-        ${goalDiffLog.map(d => `<div class="audit-item ${d.type === 'PIVOT' ? 'warn' : 'info'}" style="margin-bottom:4px;font-size:12px;padding:5px 8px;">
-          <strong>${d.type} (${d.role}):</strong> ${escHtml(d.from)} → ${escHtml(d.to)} ${d.delta == null ? '' : `(${d.delta >= 0 ? '+' : ''}${d.delta}%)`} • ${escHtml(d.reason)}
-        </div>`).join('')}
-      </div>` : '';
-
-      const recTitle = document.getElementById('recTitle');
-      const recViewBtn = document.getElementById('recViewBtn');
-      const recHint = document.getElementById('recHint');
-
-      let overrideSide = null;
-      if (step && step.type === 'pick' && step.side !== mySide) {
-        recViewBtn.style.display = 'inline-block';
-        recViewBtn.textContent = recViewMode === 'active' ? 'Show My Counters' : `Show ${step.side.toUpperCase()} Turn`;
-        if (recViewMode === 'my') {
-          overrideSide = mySide;
-          recTitle.textContent = `Next ${mySide.toUpperCase()} Counter Options`;
-          recHint.textContent = 'Preview only';
-        } else {
-          recTitle.textContent = `Likely Enemy (${step.side.toUpperCase()}) Picks`;
-          recHint.textContent = 'Tap to log enemy pick';
-        }
-      } else {
-        recViewBtn.style.display = 'none';
-        recTitle.textContent = step?.type === 'ban' ? `Priority Meta Bans (${step.side.toUpperCase()})` : `Meta-First Picks (${mySide.toUpperCase()})`;
-        recHint.textContent = 'Tap card to lock';
-      }
-
-      const recs = getRecommendations(overrideSide);
-      const strip = document.getElementById('coachStrip');
-      const detail = document.getElementById('coachDetail');
-
-      if (!step) {
-        strip.innerHTML = `<div class="rec-card"><div class="rec-hero">Draft Complete</div><div class="rec-why">Open Analytics for full matchup odds & 6-point audit.</div></div>`;
-        detail.innerHTML = `<p class="muted-note">All 10 heroes are locked. Review Analytics for odds, engage check, phase curve, lane prio, and nuance counters.</p>`;
-        return;
-      }
-
-      const cardClickable = !overrideSide;
-      const mcnHtml = (r) => `<span class="mcn-row" title="Meta / Counter / Nuance"><span class="mcn ${r.hasM ? 'on-m' : ''}">M</span><span class="mcn ${r.hasC ? 'on-c' : ''}">C</span><span class="mcn ${r.hasN ? 'on-n' : ''}">N</span></span>`;
-      const tagClass = (t) => t.replace('+', '-');
-
-      strip.innerHTML = recs.map(r => {
-        const cls = r.tag === 'TRIPLE' ? 'top-triple' : (r.tag === 'META+N' ? 'top-metan' : (r.tag === 'NUANCE' ? 'top-nuance' : (r.tag === 'COUNTER' ? 'top-counter' : (r.tag === 'GOAL' ? 'top-goal' : ''))));
-        const click = cardClickable ? `onclick="assignHero('${escAttr(r.hero.name)}')"` : '';
-        const deltaHtml = r.oddsDelta ? `<span class="rec-delta ${r.oddsDelta < 0 ? 'neg' : ''}">${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%</span>` : `<span>${r.hero.wr != null ? (r.hero.wr * 100).toFixed(1) + '% WR' : (r.hero.tier || '—')}</span>`;
-        return `<div class="rec-card ${cls}" ${click}>
-          <div class="rec-row">
-            <span class="rec-hero">${escHtml(r.hero.name)}</span>
-            <span class="badge ${tagClass(r.tag)}">${r.tag}</span>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
-            ${mcnHtml(r)}
-            <span style="font-size:12px;color:var(--muted);font-weight:700;">${r.hero.tier ? escHtml(r.hero.tier) : '—'}</span>
-          </div>
-          <div class="rec-why">${escHtml(r.reason)}</div>
-          ${r.nuanceLine ? `<div class="rec-nuance-line">${escHtml(r.nuanceLine)}</div>` : ''}
-          <div class="rec-stat"><span>${r.role}${r.isFlexSlot ? ' (flex)' : ''}</span>${deltaHtml}</div>
-        </div>`;
-      }).join('');
-
-      detail.innerHTML = recs.map((r, i) => {
-        const click = cardClickable ? `onclick="assignHero('${escAttr(r.hero.name)}')"` : '';
-        const chipsHtml = (r.chips || []).map(c => `<span class="mini-chip ${c.cls}">${escHtml(c.txt)}</span>`).join('');
-        return `<div class="list-item" style="${cardClickable ? 'cursor:pointer;' : ''}" ${click}>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <strong style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">#${i + 1} ${escHtml(r.hero.name)} <span style="color:var(--muted);font-weight:500;">(${r.role}${r.isFlexSlot ? ' flex' : ''})</span> ${mcnHtml(r)}</strong>
-            <span class="badge ${tagClass(r.tag)}">${r.tag} • ${r.score}</span>
-          </div>
-          <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;">${escHtml(r.reason)}${r.hero.tier ? ' • Tier ' + escHtml(r.hero.tier) : ''}${r.hero.wr != null ? ' • ' + (r.hero.wr * 100).toFixed(1) + '% WR' : ''}${r.oddsDelta ? ` • Comp odds ${r.oddsDelta > 0 ? '+' : ''}${r.oddsDelta}%` : ''}</div>
-          ${chipsHtml ? `<div class="chip-row">${chipsHtml}</div>` : ''}
-        </div>`;
-      }).join('');
-    }
-
-    function renderAnalytics() {
-      const blue = state.bluePicks.filter(Boolean).map(getHero).filter(Boolean);
-      const red = state.redPicks.filter(Boolean).map(getHero).filter(Boolean);
-      const myTeam = mySide === 'blue' ? blue : red;
-      const oppTeam = mySide === 'blue' ? red : blue;
-      document.getElementById('analyticsSideTag').textContent = `My Team: ${mySide.toUpperCase()}`;
-
-      // 0. Live Matchup Odds (Locked vs Goal)
-      const lockedOdds = evaluateTeamOdds(myTeam, oppTeam);
-      const goalOdds = currentBestComp?.winOdds || 50;
-      const bd = lockedOdds.breakdown;
-      const pill = (lbl, v) => `<span class="odds-pill ${v > 0.05 ? 'pos' : (v < -0.05 ? 'neg' : '')}">${lbl} ${v > 0 ? '+' : ''}${v}%</span>`;
-      document.getElementById('analyticsOdds').innerHTML = !bothSidesPicked()
-        ? `<div class="muted-note">Odds appear once both teams have at least one pick.</div>`
-        : `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:18px;font-weight:800;color:${lockedOdds.winOdds >= 52 ? 'var(--green)' : (lockedOdds.winOdds <= 48 ? 'var(--red)' : 'var(--gold)')};">${lockedOdds.winOdds.toFixed(1)}% <span style="font-size:12.5px;font-weight:600;color:var(--muted);">Current Locked Lineup</span></div>
-            <div class="odds-pills">${pill('1v1', bd.direct)}${pill('Nuance', bd.nuance)}${pill('Synergy', bd.synergy)}${pill('Comp', bd.quality)}${pill('Meta', bd.meta)}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:15px;font-weight:800;color:var(--teal);">${goalOdds.toFixed(1)}%</div>
-            <div style="font-size:12px;color:var(--muted);">With Best vs Enemy</div>
-          </div>
-        </div>`;
-
-      // Comp-Wide Nuance Counter Matrix
-      const renderTeamNuance = (att, def, lbl, col) => {
-        if (!att.length || !def.length) return `<div class="muted-note" style="margin-bottom:6px;">${lbl}: Waiting for picks on both sides.</div>`;
-        const rows = [];
-        for (const h of att) {
-          const nc = evaluateCompCounters(h, def, att);
-          const dir = def.filter(e => counterWeight(h, e) > 0).map(e => e.name);
-          if (nc.hits.length || dir.length) {
-            rows.push(`<div class="audit-item info" style="margin-bottom:5px;padding:6px 8px;">
-              <strong style="color:${col};">${escHtml(h.name)}</strong>: ${dir.length ? `1v1 vs ${escHtml(dir.join(', '))}` : ''}${dir.length && nc.hits.length ? ' • ' : ''}${nc.hits.slice(0,2).map(x => escHtml(x.full)).join(' • ')}
-            </div>`);
-          }
-        }
-        return `<div style="margin-bottom:8px;"><div style="font-size:12px;font-weight:800;color:${col};margin-bottom:4px;">${lbl}</div>${rows.length ? rows.join('') : '<div class="muted-note">No active multi-hero nuance edges yet.</div>'}</div>`;
-      };
-      document.getElementById('compCounterMatrix').innerHTML = renderTeamNuance(blue, red, 'BLUE COUNTERS VS RED', 'var(--blue)') + renderTeamNuance(red, blue, 'RED COUNTERS VS BLUE', 'var(--red)');
-
-      // Basic Balance Bars
-      const sum = (arr, k) => arr.reduce((a, b) => a + (b[k] || 0), 0);
-      const metrics = [['Crowd Control','cc'], ['Frontline / Tank','tank'], ['Mobility','mob'], ['Burst Damage','burst']];
-      document.getElementById('analyticsBars').innerHTML = metrics.map(([label, key]) => {
-        const bv = sum(blue, key), rv = sum(red, key), tot = Math.max(1, bv + rv);
-        return `<div class="bar-row">
-          <div class="bar-top"><span style="color:var(--blue);font-weight:700;">${bv}</span><strong>${label}</strong><span style="color:var(--red);font-weight:700;">${rv}</span></div>
-          <div class="bar-track"><div class="bar-b" style="width:${(bv/tot)*100}%"></div><div class="bar-r" style="width:${(rv/tot)*100}%"></div></div>
-        </div>`;
-      }).join('');
-
-      // 1. Engage & Initiation Check
-      const bSh = analyzeTeamShape(blue), rSh = analyzeTeamShape(red);
-      const engAudits = [];
-      const engSummary = (lbl, sh, oppSh) => {
-        if (!sh.early) return `<div class="muted-note">${lbl}: No picks yet.</div>`;
-        const notes = [];
-        if (sh.primEng === 0) notes.push(`<span style="color:var(--orange);">No primary engage</span>`);
-        if (sh.primEng >= 1 && sh.followEng === 0) notes.push(`<span style="color:var(--gold);">Low follow-up CC</span>`);
-        if (oppSh.hardEng >= 2 && sh.diseng === 0) notes.push(`<span style="color:var(--red);">Exposed to hard engage (0 disengage)</span>`);
-        if (sh.primEng >= 1 && sh.diseng >= 2) notes.push(`<span style="color:var(--green);">Strong engage + disengage control</span>`);
-        return `<div class="audit-item" style="margin-bottom:6px;"><strong>${lbl}:</strong> Primary Engage <b>${sh.primEng}</b> • Follow-Up <b>${sh.followEng}</b> • Disengage <b>${sh.diseng}</b>${notes.length ? '<br/>' + notes.join(' • ') : ''}</div>`;
-      };
-      engAudits.push(engSummary('1ST PICK', bSh, rSh), engSummary('2ND PICK', rSh, bSh));
-      document.getElementById('engageAudit').innerHTML = engAudits.join('');
-
-      // 2. Phase Curve Mapping (Early 0-6 / Mid 6-14 / Late 14+)
-      const phaseBar = (lbl, bv, rv) => {
-        const b = Math.round(bv * 20), r = Math.round(rv * 20), tot = Math.max(1, b + r);
-        return `<div class="bar-row">
-          <div class="bar-top"><span style="color:var(--blue);font-weight:700;">${b}</span><strong>${lbl}</strong><span style="color:var(--red);font-weight:700;">${r}</span></div>
-          <div class="bar-track"><div class="bar-b" style="width:${(b/tot)*100}%"></div><div class="bar-r" style="width:${(r/tot)*100}%"></div></div>
-        </div>`;
-      };
-      const phaseNotes = [];
-      if (blue.length >= 3 && bSh.early >= 3.9 && rSh.late >= 4.2) phaseNotes.push('<div class="audit-item info"><strong>1ST PICK:</strong> Stronger early tempo vs a scaling 2nd pick team — pressure objectives pre-12 min!</div>');
-      if (red.length >= 3 && rSh.early >= 3.9 && bSh.late >= 4.2) phaseNotes.push('<div class="audit-item warn"><strong>2ND PICK:</strong> Stronger early tempo vs a scaling 1st pick team — play safe & defend Turtle.</div>');
-      const lateCount = (arr) => arr.filter(h => (h.phase?.late || 3) >= 5 && (h.phase?.early || 3) <= 2).length;
-      if (lateCount(blue) >= 3) phaseNotes.push('<div class="audit-item warn"><strong>1ST PICK Greedy Scaling:</strong> 3+ heavy late-game scalers risk snowball loss.</div>');
-      if (lateCount(red) >= 3) phaseNotes.push('<div class="audit-item good"><strong>2ND PICK Greedy Scaling:</strong> 3+ late scalers — punish early!</div>');
-      document.getElementById('phaseCurve').innerHTML =
-        phaseBar('Early Game (0–6m)', bSh.early, rSh.early) +
-        phaseBar('Mid Game (6–14m)', bSh.mid, rSh.mid) +
-        phaseBar('Late Game (14m+)', bSh.late, rSh.late) +
-        phaseNotes.join('');
-
-      // 3. Pickoff vs Teamfight Identity
-      const bId = computeCompIdentity(blue), rId = computeCompIdentity(red);
-      const idBox = (lbl, col, info) => `<div class="audit-item" style="margin-bottom:6px;">
-        <strong style="color:${col};">${lbl}: ${escHtml(info.label)}</strong><br/>
-        Teamfight ${info.tf}% • Pickoff ${info.po}% • Split-Push ${info.sp}%
-        ${info.conflict ? `<div style="color:#fed7aa;margin-top:3px;">⚠ ${escHtml(info.conflict)}</div>` : ''}
-      </div>`;
-      document.getElementById('identityAudit').innerHTML = idBox('1ST PICK', 'var(--blue)', bId) + idBox('2ND PICK', 'var(--red)', rId);
-
-      // 4. Lane-Priority Forecast
-      const bMap = assignRolesBestEffort(blue), rMap = assignRolesBestEffort(red);
-      const prioScore = h => h ? (0.45 * (h.laneP?.wc || 3) + 0.30 * (h.laneP?.tr || 3) + 0.25 * (h.laneP?.rg || 3)) : 0;
-      const rows = ALL_ROLES.map(r => {
-        const bh = bMap[r], rh = rMap[r];
-        const bp = prioScore(bh), rp = prioScore(rh);
-        let win = '<span class="prio-e">—</span>';
-        if (bh && rh) {
-          const d = bp - rp;
-          if (d >= 0.45) win = `<span class="prio-b">1ST +${d.toFixed(1)}</span>`;
-          else if (d <= -0.45) win = `<span class="prio-r">2ND +${Math.abs(d).toFixed(1)}</span>`;
-          else win = '<span class="prio-e">Even</span>';
-        }
-        return `<tr><td><strong>${r}</strong></td><td>${bh ? escHtml(bh.name) : '—'}</td><td>${rh ? escHtml(rh.name) : '—'}</td><td>${win}</td></tr>`;
-      }).join('');
-      const riverNote = (bMap.Mid && rMap.Mid) ? `<div class="muted-note" style="margin-top:6px;">First Turtle / River Rotation: ${prioScore(bMap.Mid) + prioScore(bMap.Roam) > prioScore(rMap.Mid) + prioScore(rMap.Roam) + 0.3 ? '<strong style="color:var(--blue);">BLUE favored</strong>' : (prioScore(rMap.Mid) + prioScore(rMap.Roam) > prioScore(bMap.Mid) + prioScore(bMap.Roam) + 0.3 ? '<strong style="color:var(--red);">RED favored</strong>' : '<strong>Contested</strong>')}</div>` : '';
-      document.getElementById('laneForecast').innerHTML = `<table class="lane-table"><thead><tr><th>Lane</th><th>1st pick</th><th>2nd pick</th><th>Push Prio</th></tr></thead><tbody>${rows}</tbody></table>${riverNote}`;
-
-      // 5. Lane Coverage & Flex Ambiguity
-      const cov = (team, map, label, color) => {
-        const flex = team.filter(h => (h.viableRoles?.length || 1) >= 2).map(h => `${h.name} (${h.viableRoles.join('/')})`);
-        return `<div style="margin-bottom:10px;">
-          <div style="font-size:12.5px;font-weight:800;color:${color};">${label}</div>
-          <div class="role-chips">${ALL_ROLES.map(l => `<span class="rchip ${map[l] ? 'ok' : ''}">${l}${map[l] ? ': ' + escHtml(map[l].name) : ''}</span>`).join('')}</div>
-          ${flex.length ? `<div class="muted-note" style="margin-top:4px;font-size:12px;">Flex picks: ${escHtml(flex.join(' • '))}</div>` : ''}
-        </div>`;
-      };
-      document.getElementById('laneCoverage').innerHTML = cov(blue, bMap, 'FIRST PICK', 'var(--blue)') + cov(red, rMap, 'SECOND PICK', 'var(--red)');
-
-      // 6. Threat Exposure & Comp Audit
-      const vulns = getCompVulnerabilities(myTeam, currentBestComp);
-      document.getElementById('threatAudit').innerHTML = vulns.length
-        ? vulns.map(v => `<div class="audit-item warn"><strong>Vulnerability:</strong> ${escHtml(v.text)}</div>`).join('')
-        : `<div class="audit-item good">No critical unaddressed comp vulnerabilities detected yet.</div>`;
-    }
 
     function renderComps() {
       document.getElementById('compsList').innerHTML = COMPS.map(c => `
@@ -3629,7 +3282,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       `).join('');
     }
 
-    function togglePin(id) { pinnedCompId = pinnedCompId === id ? null : id; render(); }
+    function togglePin(id) { pinnedCompId = pinnedCompId === id ? null : id; render(); shareChange({ pinned: pinnedCompId }); }
     function switchTab(name, btn) {
       document.querySelectorAll('.tab-view').forEach(p => p.classList.remove('active'));
       document.getElementById('tab-' + name).classList.add('active');
@@ -3652,10 +3305,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       planCache = undefined;   // the comps above are final now
       renderBoard();
       renderCall();
-      renderDraftRead();
-      renderCoach();
       renderPool();
-      renderAnalytics();
       renderComps();
       renderComfort();
       saveDraft();
@@ -3811,6 +3461,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     loadDraft();
     render();
     loadSavedMeta();
+    syncTeam();
+    // Pick up teammates' changes while the site stays open.
+    setInterval(() => { if (!document.hidden) syncTeam(); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncTeam(); });
   </script>
 </body>
 </html>

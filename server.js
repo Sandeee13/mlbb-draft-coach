@@ -850,6 +850,84 @@ app.get('/api/synergies', (req, res) => {
   });
 });
 
+// --- SHARED TEAM SETTINGS (comfort + pinned comp), the same on every phone ---
+// Uses a free Upstash Redis database when its two variables are set. Otherwise a file, which only
+// survives restarts if DATA_DIR points at a persistent disk.
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN;
+const TEAM_KEY = 'kodigo:team';
+const TEAM_FILE = path.join(process.env.DATA_DIR || '.', 'team-data.json');
+
+async function redis(...cmd) {
+  const res = await fetch(REDIS_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${REDIS_TOKEN}` },
+    body: JSON.stringify(cmd),
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!res.ok) throw new Error(`Redis ${res.status}`);
+  return (await res.json()).result;
+}
+
+const teamStore = REDIS_URL && REDIS_TOKEN ? {
+  durable: true,
+  async all() {
+    const flat = (await redis('HGETALL', TEAM_KEY)) || [];
+    const out = {};
+    for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
+    return out;
+  },
+  claim: async () => (await redis('HSETNX', TEAM_KEY, 'init', '1')) === 1,
+  set: (field, value) => redis('HSET', TEAM_KEY, field, value),
+  del: field => redis('HDEL', TEAM_KEY, field)
+} : {
+  durable: Boolean(process.env.DATA_DIR),
+  async all() {
+    try { return JSON.parse(fs.readFileSync(TEAM_FILE, 'utf-8')); }
+    catch (err) { if (err.code === 'ENOENT') return {}; throw err; }
+  },
+  async claim() {
+    const data = await this.all();
+    if (data.init) return false;
+    await this.set('init', '1');
+    return true;
+  },
+  async set(field, value) { const data = await this.all(); data[field] = value; fs.writeFileSync(TEAM_FILE, JSON.stringify(data)); },
+  async del(field) { const data = await this.all(); delete data[field]; fs.writeFileSync(TEAM_FILE, JSON.stringify(data)); }
+};
+
+app.get('/api/team', async (req, res) => {
+  try {
+    const data = await teamStore.all();
+    const comfort = {};
+    for (const [field, value] of Object.entries(data)) if (field.startsWith('c:')) comfort[field.slice(2)] = Number(value);
+    res.set('Cache-Control', 'no-store').json({ initialized: Boolean(data.init), durable: teamStore.durable, comfort, pinned: data.pinned || null });
+  } catch (err) {
+    console.error('Team settings read failed:', err.message);
+    res.status(503).json({ error: 'unavailable' });
+  }
+});
+
+app.post('/api/team', express.json({ limit: '20kb' }), async (req, res) => {
+  try {
+    const { seed, comfort = {}, pinned } = req.body || {};
+    // A seed only fills an empty store, so an old phone can't overwrite newer settings.
+    const first = await teamStore.claim();
+    if (seed && !first) return res.json({ ok: true, ignored: true });
+    for (const [key, level] of Object.entries(comfort).slice(0, 200)) {
+      if (!/^(EXP|Jungle|Mid|Gold|Roam):[A-Za-z .'&-]{2,30}$/.test(key) || ![1, 2, 3].includes(level)) continue;
+      if (level === 2) await teamStore.del(`c:${key}`);
+      else await teamStore.set(`c:${key}`, String(level));
+    }
+    if (pinned === null) await teamStore.del('pinned');
+    else if (typeof pinned === 'string' && /^[a-z0-9]{1,30}$/.test(pinned)) await teamStore.set('pinned', pinned);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Team settings save failed:', err.message);
+    res.status(503).json({ error: 'unavailable' });
+  }
+});
+
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
