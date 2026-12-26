@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v60</title>
+  <title>Kodigo ni Shein v62</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,13 +493,12 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v60</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v62</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
     <div class="top-controls">
       <select id="modeSelect" onchange="changeMode(this.value)">
-        <option value="custom">Custom Draft (10 Ban)</option>
         <option value="mpl">Tournament (10 Ban)</option>
         <option value="ranked">Ranked (10 Ban)</option>
       </select>
@@ -626,9 +625,6 @@
         { type:'pick', side:'red', idx:4 }
       ]
     };
-
-    // Custom Draft: same order as Tournament, but both teams ban at the same time, so they can ban the same hero.
-    SEQUENCES.custom = SEQUENCES.mpl;
 
     // Whole-comp nuance counter rules (matches candidate's cTools vs enemy comp's stacked eTraits)
     const NUANCE_RULES = [
@@ -869,6 +865,11 @@
     }
     // Ignore anything saved that does not fit the current format.
     function useDraft(d) {
+      // Drafts saved in the removed Custom mode continue as Tournament, without a repeated ban.
+      if (d?.mode === 'custom' && d.state) {
+        d.mode = 'mpl';
+        d.state.redBans = (d.state.redBans || []).map(n => (d.state.blueBans || []).includes(n) ? null : n);
+      }
       if (!d || !SEQUENCES[d.mode] || !d.state) return false;
       const bans = 5;
       const ok = ['blueBans', 'redBans', 'bluePicks', 'redPicks'].every(k => Array.isArray(d.state[k])
@@ -880,8 +881,6 @@
       try {
         const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
         if (!useDraft(d)) return;
-        // Drafts saved before Custom became the default move to it once.
-        if (d.v !== 2) mode = 'custom';
         mySide = d.mySide === 'red' ? 'red' : 'blue';
         pinnedCompId = d.pinnedCompId || null;
         undoStack = Array.isArray(d.undoStack) ? d.undoStack : [];
@@ -909,7 +908,7 @@
     });
     new MutationObserver(enhanceTappables).observe(document.body, { childList: true, subtree: true });
 
-    let mode = 'custom';
+    let mode = 'mpl';
     let mySide = 'blue';
     let pinnedCompId = null;
     let recViewMode = 'active'; // 'active' | 'my' (matters when it is enemy's turn)
@@ -979,12 +978,7 @@
     }
     // Heroes that can't be chosen for the current turn.
     function blockedNow() {
-      const step = getStep();
-      if (mode !== 'custom' || step?.type !== 'ban') return getUsed();
-      // The other team's bans from this same phase are hidden while we ban, so they don't block.
-      const other = otherSide(step.side), firstPhase = step.idx < 3;
-      const bans = side => state[side + 'Bans'].filter((n, i) => n && !(side === other && (i < 3) === firstPhase));
-      return new Set([...bans('blue'), ...bans('red'), ...state.bluePicks, ...state.redPicks].filter(Boolean));
+      return getUsed();
     }
     // Tournament bans alternate one at a time, as listed. In the other modes each team enters
     // all of a phase's bans at once, yours first.
@@ -1113,6 +1107,10 @@
       }
       return out;
     }
+
+    // Lanes we expect from the enemy. Esmeralda counts as EXP only for their predictions and our bans.
+    const ENEMY_LANES = { Esmeralda: ['EXP'] };
+    const asEnemy = h => ENEMY_LANES[h.name] ? { ...h, viableRoles: ENEMY_LANES[h.name] } : h;
 
     function getLegalOpenRoleFor(allies, candidate) {
       const test = [...allies, candidate];
@@ -1901,7 +1899,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const open = openLanesFor(theirs);
       const shape = analyzeTeamShape(theirs);
       const list = theirs.length >= 5 ? [] : HEROES
-        .filter(h => !used.has(h.name) && (legal ? getLegalOpenRoleFor(theirs, h) !== null : (h.viableRoles || [h.role]).some(r => open.includes(r))))
+        .filter(h => !used.has(h.name) && (legal ? getLegalOpenRoleFor(theirs, asEnemy(h)) !== null : (asEnemy(h).viableRoles || [h.role]).some(r => open.includes(r))))
         .map(h => {
           // The enemy doesn't care about our players' comfort, so leave that bonus out of their prediction.
           let v = getMetaInfo(h).totalMeta - metaBonus(h) + 30 * m8(h) + (PRO_META.has(h.name) ? 18 : 0) + Math.min(24, (h.banScore ?? 0) * 0.4);
@@ -2941,15 +2939,15 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (isBanStep && side === mySide) candidates = candidates.filter(h => chosenPair()?.includes(h.name) ? false : GOD_PICKS.includes(h.name) ? h.name !== reserve : !activeGoal.names.has(h.name) && !(poolOn && activeDuos().flat().includes(h.name)));
       // Never suggest banning our players' own comfort heroes.
       if (isBanStep && side === mySide && poolOn) candidates = candidates.filter(h => !PLAYER_ORDER[h.name]);
-      // No point banning a hero whose lanes the enemy has already filled.
-      if (isBanStep && side === mySide && enemies.length) {
-        const usable = candidates.filter(h => getLegalOpenRoleFor(enemies, h) !== null);
-        if (usable.length) candidates = usable;
-      }
       const enemyLikely = isBanStep && side === mySide ? predictEnemy(mySide) : null;
       const enemyNeeds = openLanesFor(enemies);
       if (isBanStep && poolOn && side === mySide) candidates = candidates.filter(h => !['Yu Zhong', 'Belerick', 'Carmilla'].includes(h.name));
       if (isBanStep && side === mySide) candidates = [...new Set([...candidates, ...HEROES.filter(h => (h.name in BAN_BOOST || (enemyMains().includes(h.name) && !PLAYER_ORDER[h.name] && !activeGoal.names.has(h.name))) && !blocked.has(h.name))])];
+      // No point banning a hero whose lanes the enemy has already filled.
+      if (isBanStep && side === mySide && enemies.length) {
+        const usable = candidates.filter(h => getLegalOpenRoleFor(enemies, asEnemy(h)) !== null);
+        if (usable.length) candidates = usable;
+      }
       if (!isBanStep && poolOn && side === mySide) {
         const taken = assignRolesBestEffort(allies);
         const ours = new Map();
@@ -3369,7 +3367,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const ours = step?.side === mySide;
       const title = !step ? 'Draft complete' : (ours ? `You ${phase}` : `Enemy ${phase}s`);
       const left = phase !== 'ban' ? '' : mode === 'mpl' ? ` • ban ${step.idx + 1} of 5` : ` • ${bansLeft()} left`;
-      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left + (mode === 'custom' && phase === 'ban' ? ' • same hero as the other team is OK' : '');
+      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left;
       const tab = document.getElementById('tab-draft');
       tab.dataset.phase = phase;
       tab.dataset.turn = !step ? '' : (ours ? 'ours' : 'theirs');

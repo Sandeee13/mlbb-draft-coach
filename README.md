@@ -1,4 +1,4 @@
-# Kodigo ni Shein v60
+# Kodigo ni Shein v62
 
 - The planned draft defaults to the one that scores best against their Enemy Comfort heroes, marked (Best). A manual choice holds until a new draft or a comfort change.
 
@@ -89,13 +89,11 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Tournament bans
+Tournament is the default mode. A hero can be banned only once.
 Bans alternate one at a time with no duplicates: 1st pick opens the first ban phase, 2nd pick opens the second.
 
 ## Duo plans
 With a duo plan chosen, Carmilla and Xavier are prioritized and Yu Zhong gets no priority, even if the duo gets broken. The Signature plan is unchanged.
-
-## Custom Draft mode
-Same order as Tournament (3 bans each, 6 picks, 2 bans each, 4 picks), but the two teams ban at the same time and may ban the same hero.
 
 ## Shared comfort setup (one time)
 Comfort ratings and the pinned comp are shared by everyone who opens the site. Render's free plan erases local files on restart, so connect a free database:
@@ -107,7 +105,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v60-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v62-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v60**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v62**).
