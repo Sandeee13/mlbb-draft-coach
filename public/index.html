@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLBB Draft Coach v48</title>
+  <title>Kodigo ni Shein v49</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -429,6 +429,26 @@
     #ourTeam .dx-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
     .dx-other { padding: 3px 8px; font-size: 11.5px; min-height: 28px; border-color: var(--gold); color: var(--gold); }
     .dx-plan { width: 100%; min-height: 30px; font-size: 11.5px; padding: 3px 4px; margin-bottom: 4px; }
+    /* Ban vs pick: one colour per action. Solid banner = your turn, outlined = enemy turn. */
+    #tab-draft { --act: var(--green); --act-soft: rgba(52, 211, 153, 0.13); }
+    #tab-draft[data-phase="ban"] { --act: var(--orange); --act-soft: rgba(251, 146, 60, 0.15); }
+    #tab-draft[data-phase="done"] { --act: var(--muted); --act-soft: var(--surface); }
+    #phaseBar { flex-shrink: 0; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--act); background: var(--act-soft); color: var(--act); }
+    #tab-draft[data-turn="ours"] #phaseBar { background: var(--act); color: #07101f; }
+    #turnIcon { font-size: 24px; line-height: 1; font-weight: 800; }
+    #turnTitle { font-family: var(--display); font-size: 24px; line-height: 1.1; text-transform: uppercase; letter-spacing: 1px; }
+    #turnSub { font-size: 13px; font-weight: 700; }
+    #heroGrid { border: 2px solid var(--act); border-radius: 10px; padding: 6px 3px; }
+    #tab-draft[data-phase="ban"] .dx-hero.sel .dx-face { box-shadow: 0 0 0 3px var(--act), 0 0 14px var(--act); }
+    #tab-draft #callBar { border-top-color: var(--act); }
+    #tab-draft .dx-go { background: var(--act); border-color: var(--act); color: #07101f; }
+    .dx-ban.active { border: 3px solid var(--orange); background: rgba(251, 146, 60, 0.3); }
+    .dx-row.turn { border: 2px solid var(--green); background: rgba(52, 211, 153, 0.18); }
+    @media (max-height: 520px) {
+      #phaseBar { padding: 1px 8px; }
+      #turnIcon, #turnTitle { font-size: 16px; }
+      #turnSub { font-size: 12px; }
+    }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -437,13 +457,13 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v48</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v49</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
     <div class="top-controls">
       <select id="modeSelect" onchange="changeMode(this.value)">
-        <option value="mpl">MPL (10 Ban)</option>
+        <option value="mpl">Tournament (10 Ban)</option>
         <option value="ranked">Ranked (10 Ban)</option>
       </select>
       <button class="btn-ghost" onclick="syncLiveMeta(true)" title="Refresh live stats">Sync</button>
@@ -461,12 +481,16 @@
   <main class="app">
     <!-- DRAFT -->
     <section id="tab-draft" class="tab-view active">
+      <div id="phaseBar" role="status">
+        <span id="turnIcon" aria-hidden="true"></span>
+        <strong id="turnTitle"></strong>
+        <span id="turnSub"></span>
+      </div>
       <div class="dx-top">
         <div id="ourBans" class="dx-bans" aria-label="Your bans"></div>
         <div class="dx-center">
-          <div><div id="turnTitle" class="dx-title">Banning</div><div id="turnSub" class="dx-sub"></div></div>
           <div class="dx-tools">
-            <button onclick="toggleMySide()" title="Switch which side you are">Side: <strong id="mySideLabel">Blue</strong></button>
+            <button onclick="toggleMySide()" title="Switch between first and second pick"><strong id="mySideLabel">First pick</strong></button>
             <button id="poolBtn" onclick="togglePool()"></button>
             <button id="undoBtn" onclick="undoDraft()">Undo</button>
           </div>
@@ -521,7 +545,7 @@
         <div id="compCounterMatrix"></div>
       </div>
       <div class="panel">
-        <div class="section-head" style="margin-top:0;"><h2>Team Balance</h2><span>Blue vs Red</span></div>
+        <div class="section-head" style="margin-top:0;"><h2>Team Balance</h2><span>1st pick vs 2nd pick</span></div>
         <div id="analyticsBars"></div>
       </div>
       <div class="panel">
@@ -803,7 +827,7 @@
       document.getElementById('undoBtn').disabled = !undoStack.length;
       document.getElementById('poolBtn').textContent = `Pool: ${poolOn ? 'On' : 'Off'}`;
       document.getElementById('modeSelect').value = mode;
-      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'Blue' : 'Red';
+      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'First pick' : 'Second pick';
     }
     // Ignore anything saved that does not fit the current format.
     function useDraft(d) {
@@ -900,7 +924,7 @@
     }
     function toggleMySide() {
       mySide = mySide === 'blue' ? 'red' : 'blue';
-      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'Blue' : 'Red';
+      document.getElementById('mySideLabel').textContent = mySide === 'blue' ? 'First pick' : 'Second pick';
       render();
     }
     function toggleRecView() {
@@ -3116,12 +3140,19 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     function renderBoard() {
       const step = getStep();
       const enemySide = otherSide(mySide);
-      const act = !step ? 'Draft complete' : (step.type === 'ban' ? 'Banning' : 'Picking');
-      const who = !step ? '' : (step.side === mySide ? 'Your turn' : 'Enemy turn');
+      const phase = step ? step.type : 'done';
+      const ours = step?.side === mySide;
+      const title = !step ? 'Draft complete' : (ours ? `You ${phase}` : `Enemy ${phase}s`);
+      const left = phase === 'ban' ? ` • ${bansLeft()} left` : '';
+      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left;
+      const tab = document.getElementById('tab-draft');
+      tab.dataset.phase = phase;
+      tab.dataset.turn = !step ? '' : (ours ? 'ours' : 'theirs');
       document.getElementById('coachTurnLabel').textContent = step ? `${step.side.toUpperCase()} ${step.type.toUpperCase()} ${step.idx + 1}` : 'DRAFT COMPLETE';
-      document.getElementById('turnTitle').textContent = act;
-      document.getElementById('turnSub').textContent = step?.type === 'ban' ? `${who} • ${bansLeft()} left` : who;
-      document.getElementById('turnTitle').className = `dx-title ${step ? step.side : ''}`;
+      document.getElementById('turnIcon').textContent = { ban: '⊘', pick: '✓', done: '' }[phase];
+      document.getElementById('turnTitle').textContent = title;
+      document.getElementById('turnSub').textContent = hint;
+      document.getElementById('searchInput').placeholder = step ? `Search hero to ${phase}` : 'Search hero';
 
       [[mySide, 'ourBans'], [enemySide, 'theirBans']].forEach(([side, id]) => {
         document.getElementById(id).innerHTML = state[side + 'Bans'].map((b, i) => {
@@ -3151,7 +3182,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           if (plan) {
             return `<button class="dx-row ${side} plan" ${ourTurn ? `onclick="assignGoalHero('${escAttr(plan.name)}')"` : 'disabled'} aria-label="Planned ${lane}: ${escHtml(plan.name)}">${avatar(plan)}<span class="dx-who"><b>${escHtml(plan.name)}</b><small>${lane} • plan</small></span>${mark}</button>`;
           }
-          return `<div class="dx-row ${side} empty">${avatar(null)}<span class="dx-who"><small>${lane}</small></span></div>`;
+          return `<div class="dx-row ${side} empty ${step?.type === 'pick' && step.side === side && lane === ALL_ROLES.find(r => !seats[r]) ? 'turn' : ''}">${avatar(null)}<span class="dx-who"><small>${lane}</small></span></div>`;
         }).join('');
         document.getElementById(id).innerHTML = `<div class="dx-team ${side}">${mine ? 'Your team <button class="dx-other" onclick="otherComp()" title="Show another comp around Yu Zhong">Other</button>' : 'Enemy'}</div>${mine ? planSelectHtml() : ''}${rows}`;
       });
@@ -3290,7 +3321,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const gc = isBest ? currentBestComp : currentGoalComp;
       if (!gc) return '';
       const oddsCls = gc.winOdds >= 53 ? '' : (gc.winOdds >= 48 ? 'even' : 'behind');
-      const sideLabel = gc.side === 'blue' ? 'BLUE' : 'RED';
+      const sideLabel = gc.side === 'blue' ? '1ST PICK' : '2ND PICK';
       const slotsHtml = ALL_ROLES.map(r => {
         const h = gc.byRole[r];
         if (!h) return '';
@@ -3515,7 +3546,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (sh.primEng >= 1 && sh.diseng >= 2) notes.push(`<span style="color:var(--green);">Strong engage + disengage control</span>`);
         return `<div class="audit-item" style="margin-bottom:6px;"><strong>${lbl}:</strong> Primary Engage <b>${sh.primEng}</b> • Follow-Up <b>${sh.followEng}</b> • Disengage <b>${sh.diseng}</b>${notes.length ? '<br/>' + notes.join(' • ') : ''}</div>`;
       };
-      engAudits.push(engSummary('BLUE', bSh, rSh), engSummary('RED', rSh, bSh));
+      engAudits.push(engSummary('1ST PICK', bSh, rSh), engSummary('2ND PICK', rSh, bSh));
       document.getElementById('engageAudit').innerHTML = engAudits.join('');
 
       // 2. Phase Curve Mapping (Early 0-6 / Mid 6-14 / Late 14+)
@@ -3527,11 +3558,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         </div>`;
       };
       const phaseNotes = [];
-      if (blue.length >= 3 && bSh.early >= 3.9 && rSh.late >= 4.2) phaseNotes.push('<div class="audit-item info"><strong>BLUE:</strong> Stronger early tempo vs scaling RED — pressure objectives pre-12 min!</div>');
-      if (red.length >= 3 && rSh.early >= 3.9 && bSh.late >= 4.2) phaseNotes.push('<div class="audit-item warn"><strong>RED:</strong> Stronger early tempo vs scaling BLUE — play safe & defend Turtle.</div>');
+      if (blue.length >= 3 && bSh.early >= 3.9 && rSh.late >= 4.2) phaseNotes.push('<div class="audit-item info"><strong>1ST PICK:</strong> Stronger early tempo vs a scaling 2nd pick team — pressure objectives pre-12 min!</div>');
+      if (red.length >= 3 && rSh.early >= 3.9 && bSh.late >= 4.2) phaseNotes.push('<div class="audit-item warn"><strong>2ND PICK:</strong> Stronger early tempo vs a scaling 1st pick team — play safe & defend Turtle.</div>');
       const lateCount = (arr) => arr.filter(h => (h.phase?.late || 3) >= 5 && (h.phase?.early || 3) <= 2).length;
-      if (lateCount(blue) >= 3) phaseNotes.push('<div class="audit-item warn"><strong>BLUE Greedy Scaling:</strong> 3+ heavy late-game scalers risk snowball loss.</div>');
-      if (lateCount(red) >= 3) phaseNotes.push('<div class="audit-item good"><strong>RED Greedy Scaling:</strong> 3+ late scalers — punish early!</div>');
+      if (lateCount(blue) >= 3) phaseNotes.push('<div class="audit-item warn"><strong>1ST PICK Greedy Scaling:</strong> 3+ heavy late-game scalers risk snowball loss.</div>');
+      if (lateCount(red) >= 3) phaseNotes.push('<div class="audit-item good"><strong>2ND PICK Greedy Scaling:</strong> 3+ late scalers — punish early!</div>');
       document.getElementById('phaseCurve').innerHTML =
         phaseBar('Early Game (0–6m)', bSh.early, rSh.early) +
         phaseBar('Mid Game (6–14m)', bSh.mid, rSh.mid) +
@@ -3545,7 +3576,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         Teamfight ${info.tf}% • Pickoff ${info.po}% • Split-Push ${info.sp}%
         ${info.conflict ? `<div style="color:#fed7aa;margin-top:3px;">⚠ ${escHtml(info.conflict)}</div>` : ''}
       </div>`;
-      document.getElementById('identityAudit').innerHTML = idBox('BLUE', 'var(--blue)', bId) + idBox('RED', 'var(--red)', rId);
+      document.getElementById('identityAudit').innerHTML = idBox('1ST PICK', 'var(--blue)', bId) + idBox('2ND PICK', 'var(--red)', rId);
 
       // 4. Lane-Priority Forecast
       const bMap = assignRolesBestEffort(blue), rMap = assignRolesBestEffort(red);
@@ -3556,14 +3587,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         let win = '<span class="prio-e">—</span>';
         if (bh && rh) {
           const d = bp - rp;
-          if (d >= 0.45) win = `<span class="prio-b">BLUE +${d.toFixed(1)}</span>`;
-          else if (d <= -0.45) win = `<span class="prio-r">RED +${Math.abs(d).toFixed(1)}</span>`;
+          if (d >= 0.45) win = `<span class="prio-b">1ST +${d.toFixed(1)}</span>`;
+          else if (d <= -0.45) win = `<span class="prio-r">2ND +${Math.abs(d).toFixed(1)}</span>`;
           else win = '<span class="prio-e">Even</span>';
         }
         return `<tr><td><strong>${r}</strong></td><td>${bh ? escHtml(bh.name) : '—'}</td><td>${rh ? escHtml(rh.name) : '—'}</td><td>${win}</td></tr>`;
       }).join('');
       const riverNote = (bMap.Mid && rMap.Mid) ? `<div class="muted-note" style="margin-top:6px;">First Turtle / River Rotation: ${prioScore(bMap.Mid) + prioScore(bMap.Roam) > prioScore(rMap.Mid) + prioScore(rMap.Roam) + 0.3 ? '<strong style="color:var(--blue);">BLUE favored</strong>' : (prioScore(rMap.Mid) + prioScore(rMap.Roam) > prioScore(bMap.Mid) + prioScore(bMap.Roam) + 0.3 ? '<strong style="color:var(--red);">RED favored</strong>' : '<strong>Contested</strong>')}</div>` : '';
-      document.getElementById('laneForecast').innerHTML = `<table class="lane-table"><thead><tr><th>Lane</th><th>Blue</th><th>Red</th><th>Push Prio</th></tr></thead><tbody>${rows}</tbody></table>${riverNote}`;
+      document.getElementById('laneForecast').innerHTML = `<table class="lane-table"><thead><tr><th>Lane</th><th>1st pick</th><th>2nd pick</th><th>Push Prio</th></tr></thead><tbody>${rows}</tbody></table>${riverNote}`;
 
       // 5. Lane Coverage & Flex Ambiguity
       const cov = (team, map, label, color) => {
@@ -3574,7 +3605,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           ${flex.length ? `<div class="muted-note" style="margin-top:4px;font-size:12px;">Flex picks: ${escHtml(flex.join(' • '))}</div>` : ''}
         </div>`;
       };
-      document.getElementById('laneCoverage').innerHTML = cov(blue, bMap, 'BLUE TEAM', 'var(--blue)') + cov(red, rMap, 'RED TEAM', 'var(--red)');
+      document.getElementById('laneCoverage').innerHTML = cov(blue, bMap, 'FIRST PICK', 'var(--blue)') + cov(red, rMap, 'SECOND PICK', 'var(--red)');
 
       // 6. Threat Exposure & Comp Audit
       const vulns = getCompVulnerabilities(myTeam, currentBestComp);

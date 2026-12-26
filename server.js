@@ -853,7 +853,7 @@ app.get('/api/synergies', (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`MLBB Draft Coach v48 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
+  console.log(`Kodigo ni Shein v49 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
   // Auto-refresh: at startup and then periodically, whenever the cache is older than CACHE_TTL_MS.
   const refreshIfStale = () => { if (isStale()) requestMetaSync(); };
   refreshIfStale();

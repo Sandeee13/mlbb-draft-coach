@@ -1,4 +1,6 @@
-# MLBB Live Draft Coach v48
+# Kodigo ni Shein v49
+
+- Sides are shown as First pick and Second pick.
 
 - Signature plan is fixed: Yu Zhong, Aulus, Xavier, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
 
@@ -75,7 +77,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v48-deploy.zip`.
-2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
+1. Unzip `kodigo-ni-shein-v49-deploy.zip`.
+2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v48**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v49**).

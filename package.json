@@ -1,6 +1,6 @@
 {
-  "name": "mlbb-draft-coach",
-  "version": "48.0.0",
+  "name": "kodigo-ni-shein",
+  "version": "49.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.js"
