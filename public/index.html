@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v49</title>
+  <title>Kodigo ni Shein v55</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -485,14 +485,15 @@
       #callBar { max-height: 150px; overflow-y: auto; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  </style>
+    .bottom-nav { grid-template-columns: repeat(3, 1fr) !important; }
+</style>
 </head>
 <body class="drafting">
   <header class="topbar">
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v49</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v55</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -509,6 +510,7 @@
 
   <nav class="bottom-nav">
     <button class="active" onclick="switchTab('draft', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Draft</button>
+    <button onclick="switchTab('enemy', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 17H3z"/></svg>Enemy Comfort</button>
     <button onclick="switchTab('comps', this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>Comps</button>
   </nav>
 
@@ -547,6 +549,8 @@
 
       <div id="callBar" aria-live="polite"></div>
     </section>
+
+    <section id="tab-enemy" class="tab-view"><div id="enemyComfort"></div></section>
 
     <!-- COMPS -->
     <section id="tab-comps" class="tab-view">
@@ -670,17 +674,19 @@
     const M8_CONTEST = { Kalea: 1, Freya: 1, Aulus: 0.9, Marcel: 0.85, Belerick: 0.75, Carmilla: 0.75, Uranus: 0.7, Xavier: 0.65, Lukas: 0.65 };
     // Contested so hard that we take or ban them on sight.
     const GOD_PICKS = ['Kalea', 'Freya'];
+    // Always suggested as our first bans, in this order.
+    const FIRST_BANS = ['Hirara', 'Marcel', 'Lukas'];
     const m8 = h => M8_CONTEST[h.name] || 0;
     // --- PLANNED DRAFTS (drop-down in our team panel) ---
     const PLANS = {
-      signature: { label: 'Signature (YZ, Aulus, Xavier, Beatrix, Belerick)' },
+      signature: { label: 'Signature (YZ, Aulus, Dori, Beatrix, Belerick)' },
       freya: { label: 'Freya gold + YSS', pair: ['Freya', 'Yi Sun-shin'] },
       kimmy: { label: 'Kimmy + Estes', pair: ['Kimmy', 'Estes'] },
       karrie: { label: 'Karrie + Kalea', pair: ['Karrie', 'Kalea'] },
       ixia: { label: 'Ixia + Diggie', pair: ['Ixia', 'Diggie'] }
     };
     const LANE_OF = { Karrie: 'Gold', Kalea: 'Roam', Ixia: 'Gold', Diggie: 'Roam', Kimmy: 'Gold', Estes: 'Roam', Freya: 'Gold', 'Yi Sun-shin': 'Jungle' };
-    const SIGNATURE = { EXP: 'Yu Zhong', Jungle: 'Aulus', Mid: 'Xavier', Gold: 'Beatrix', Roam: 'Belerick' };
+    const SIGNATURE = { EXP: 'Yu Zhong', Jungle: 'Aulus', Mid: 'Dori', Gold: 'Beatrix', Roam: 'Belerick' };
     // The tested pairs, used when one is chosen from the drop-down.
     const SIGNATURE_DUOS = [['Karrie', 'Kalea'], ['Ixia', 'Diggie'], ['Kimmy', 'Estes']];
     const PLAN_KEY = 'mlbb_plan_v1';
@@ -746,7 +752,7 @@
     const TEAM_POOL = {
       EXP: 'Yu Zhong,Uranus,Esmeralda,Freya,Barats,Phoveus,Masha,Lapu-Lapu,Sora,Paquito,Lukas,Cici,Guinevere,Terizla,Belerick,Carmilla',
       Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Fredrinn,Lukas',
-      Mid: 'Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian,Rafaela',
+      Mid: 'Dori,Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian,Rafaela',
       Roam: 'Tigreal,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur,Estes',
       Gold: 'Freya,Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude,Kimmy'
     };
@@ -1505,9 +1511,6 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const duoIn = team => activeDuos().find(d => d.every(n => team.some(h => h.name === n)));
 
     // --- MID CHOICE ---
-    // Xavier first. Valir when they must come close to land hard-to-dodge control: he pushes them off and cleanses himself.
-    const CLOSE_CC = new Set(['Atlas','Tigreal','Khufra','Minotaur','Akai','Johnson','Guinevere','Chou','Jawhead','Ruby','Badang','Gatotkaca','Hylos','Belerick','Grock','Terizla','Minsitthar','Barats','Lolita','Kaja','Silvanna']);
-    const wantsValir = opp => opp.filter(h => CLOSE_CC.has(h.name)).length >= 2;
 
     // Raw strength of one team against another. Both teams go through this same function.
     function scoreSide(team, opp) {
@@ -1571,7 +1574,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       return {
         // Smooth curve instead of a hard cap, so two strong comps still show different numbers.
         winOdds: 50 + round1(30 * Math.tanh(total / 30)),
-        objectiveScore: 50 + total,
+        objectiveScore: 50 + total + teamScore(allies, enemies).score,
         breakdown: { direct: round1(d), nuance: round1(n), synergy: round1(s), quality: round1(q), meta: round1(m) }
       };
     }
@@ -1775,6 +1778,54 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     }
 
     // What the other team is likely to take next, from meta, synergy, what answers our picks and what they lack.
+    // --- ENEMY COMFORT ---
+    const ENEMY_KEY = 'enemy_comfort_v1';
+    let enemyComfort = {};
+    try { enemyComfort = JSON.parse(localStorage.getItem(ENEMY_KEY)) || {}; } catch {}
+    const enemyMains = () => ALL_ROLES.flatMap(l => enemyComfort[l] || []);
+    function editEnemy(lane, name, add) {
+      if (!name) return;
+      const rest = (enemyComfort[lane] || []).filter(n => n !== name);
+      enemyComfort[lane] = add ? [...rest, name] : rest;
+      try { localStorage.setItem(ENEMY_KEY, JSON.stringify(enemyComfort)); } catch {}
+      render();
+    }
+    function clearEnemy() { enemyComfort = {}; try { localStorage.removeItem(ENEMY_KEY); } catch {} render(); }
+    // Their picks so far, plus their first open comfort hero for each lane still empty.
+    function expectedEnemy(picks, used) {
+      const out = [...picks], filled = assignRolesBestEffort(picks);
+      for (const lane of ALL_ROLES) {
+        if (out.length >= 5 || filled[lane]) continue;
+        const h = (enemyComfort[lane] || []).map(getHero).find(x => x && !used.has(x.name) && !out.some(o => o.name === x.name));
+        if (h) out.push(h);
+      }
+      return out;
+    }
+    function renderEnemy() {
+      const box = document.getElementById('enemyComfort');
+      const ours = new Set(Object.values(TEAM_POOL).join(',').split(','));
+      const lanes = ALL_ROLES.map(lane => {
+        const mains = enemyComfort[lane] || [];
+        const options = HEROES.filter(h => (h.viableRoles || [h.role]).includes(lane) && !mains.includes(h.name)).map(h => h.name).sort()
+          .map(n => `<option>${escHtml(n)}</option>`).join('');
+        const rows = mains.map(n => {
+          const enemy = getHero(n); if (!enemy) return '';
+          const counters = HEROES.filter(h => ours.has(h.name) && counterWeight(h, enemy) > 0)
+            .sort((a, b) => counterWeight(b, enemy) - counterWeight(a, enemy)).slice(0, 3).map(h => `${h.name} (${TEAM_ROLES[h.name].join('/')})`);
+          return `<div class="comfort-row"><span><b>${escHtml(n)}</b><br>${counters.length ? 'Counter with ' + escHtml(counters.join(', ')) : 'No listed counter in our pool'}</span>
+            <button class="dx-chip" onclick="editEnemy('${lane}','${escAttr(n)}',false)">Remove</button></div>`;
+        }).join('');
+        return `<h2>${lane}</h2>${rows}<select aria-label="Add enemy ${lane} hero" style="width:100%;padding:10px;margin:6px 0 14px;" onchange="editEnemy('${lane}',this.value,true)"><option value="">Add their ${lane} hero…</option>${options}</select>`;
+      }).join('');
+      let plan = '<p class="muted-note">Add their comfort heroes to see the draft against them.</p>';
+      if (enemyMains().length) {
+        const comp = computeGoalComp(mySide, new Set(blockedNow()), null, { vsEnemy: true });
+        const five = ALL_ROLES.filter(r => comp.byRole[r]).map(r => `<div class="comfort-row"><span>${r}</span><b>${escHtml(comp.byRole[r].name)}</b></div>`).join('');
+        plan = `<h2>Best draft against them</h2>${five}<p class="muted-note">Ban targets: ${escHtml([...new Set([...FIRST_BANS, ...enemyMains()])].join(', '))}. Skip any our draft above uses.</p><button class="dx-chip" onclick="clearEnemy()">Clear all</button>`;
+      }
+      box.innerHTML = `<p class="muted-note">Saved on this phone only. List each lane's heroes with their favorite first.</p>${lanes}${plan}`;
+    }
+
     function predictEnemy(side) {
       if (predictionCache.has(side)) return predictionCache.get(side);
       const theirs = picksOf(otherSide(side)), ours = picksOf(side), used = getUsed();
@@ -1793,6 +1844,15 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           return { hero: h, v };
         })
         .sort((a, b) => b.v - a.v);
+      // Their comfort heroes for lanes still open are expected first, favorite ahead of the rest.
+      if (side === mySide && list.length) {
+        const top = list[0].v;
+        for (const x of list) {
+          const spots = ALL_ROLES.filter(l => open.includes(l)).map(l => (enemyComfort[l] || []).indexOf(x.hero.name)).filter(i => i >= 0);
+          if (spots.length) x.v = top + 10 - 4 * Math.min(...spots);
+        }
+        list.sort((a, b) => b.v - a.v);
+      }
       const weights = list.map(x => Math.exp((x.v - list[0].v) / 18));
       const total = weights.reduce((a, b) => a + b, 0);
       list.forEach((x, i) => { x.p = weights[i] / total; x.rank = i; });
@@ -1966,6 +2026,45 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       return hit ? { name: hit[1], how: hit[2] } : { name: 'Unclear', how: 'No defined way to win yet' };
     }
     const clamp01 = v => Math.max(0, Math.min(1, v));
+    // Team fit: what each of our pool heroes brings. Edit these lists to change it.
+    const FIT = {
+      setup: 'Tigreal,Atlas,Khufra,Minotaur,Carmilla,Belerick,Badang,Kalea,Marcel,Terizla,Guinevere,Barats,Eudora,Aurora,Vexana'.split(','),
+      dive: 'Yu Zhong,Sora,Paquito,Esmeralda,Lukas,Cici,Lapu-Lapu,Uranus,Masha,Freya,Phoveus,Fredrinn,Aulus,Alice,Suyou,Aamon,Nolan,Hirara,Yi Sun-shin'.split(','),
+      burst: 'Zetian,Dori,Yve,Vexana,Aurora,Eudora,Xavier,Lylia,Valentina,Zhuxin,Valir,Yi Sun-shin'.split(','),
+      carry: 'Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude,Kimmy,Aulus,Freya'.split(','),
+      protect: 'Estes,Rafaela,Diggie,Carmilla,Belerick,Minotaur,Marcel'.split(','),
+      antiEngage: 'Diggie,Valir,Zetian'.split(','),
+      antiDash: 'Khufra,Phoveus,Minotaur'.split(',')
+    };
+    const ENGAGERS = 'Tigreal,Atlas,Carmilla,Sora,Khufra,Minotaur,Johnson,Akai,Chou,Jawhead,Franco,Kaja,Badang,Guinevere,Terizla,Gatotkaca,Hylos,Grock,Lolita,Barats,Minsitthar,Silvanna,Ruby,Belerick,Kalea,Marcel,Arlott,Martis,Lapu-Lapu,Edith,Hilda,Aurora,Eudora,Selena,Odette'.split(',');
+    const DASHERS = 'Fanny,Ling,Lancelot,Hayabusa,Joy,Nolan,Suyou,Gusion,Benedetta,Arlott,Julian,Wanwan,Harith,Sora,Chou'.split(',');
+    // Each kind of fit counts once per team, so stacking the same job earns nothing extra.
+    function teamScore(team, enemies) {
+      let score = 0; const why = [];
+      const pair = (x, y, pts, text) => {
+        for (const a of team) {
+          if (!FIT[x].includes(a.name)) continue;
+          const b = team.find(o => o !== a && FIT[y].includes(o.name));
+          if (b) { score += pts; why.push(text(a.name, b.name)); return; }
+        }
+      };
+      pair('setup', 'burst', 4, (a, b) => `${a} sets up ${b}’s burst`);
+      pair('setup', 'dive', 4, (a, b) => `${b} follows ${a}’s engage`);
+      pair('protect', 'carry', 4, (a, b) => `${a} protects ${b}`);
+      if (['Zetian', 'Yu Zhong'].every(n => team.some(h => h.name === n))) { score += 4; why.push('Zetian ult sets up Yu Zhong’s dive'); }
+      for (const [tool, list, label] of [['antiEngage', ENGAGERS, 'engage'], ['antiDash', DASHERS, 'dashes']]) {
+        const ours = team.find(h => FIT[tool].includes(h.name));
+        const theirs = enemies.filter(e => list.includes(e.name));
+        if (ours && theirs.length) { score += (tool === 'antiEngage' ? 4 : 2) * Math.min(theirs.length, 3); why.push(`${ours.name} answers ${theirs.map(e => e.name).join(', ')} ${label}`); }
+      }
+      return { score, why };
+    }
+    // What one hero adds on top of the rest.
+    function teamFit(h, team, enemies) {
+      const others = team.filter(x => x.name !== h.name);
+      const before = teamScore(others, enemies), after = teamScore([...others, h], enemies);
+      return { score: after.score - before.score, why: after.why.filter(w => !before.why.includes(w)) };
+    }
     function frameworkScore(h, team, enemies, side = mySide, lane) {
       const others = team.filter(x => x.name !== h.name);
       const open = 5 - others.length;
@@ -1990,7 +2089,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         flex: getHero(h.name).viableRoles.length >= 2 ? 1 : 0
       };
       // Shredding their tanks is a need of its own, large enough to outweigh a lower public tier.
-      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0) + (shreds ? 20 : 0)
+      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0) + (shreds ? 20 : 0) + (side === mySide ? teamFit(h, others, enemies).score : 0)
         // A blocker they could still take makes a dash hero risky.
         - (side === mySide && relies_on_dash(h) && enemies.length < 5 && DASH_BLOCKERS.some(n => !getUsed().has(n)) ? 8 : 0);
       return { total, parts, adds, beats, losesTo, pairs, nuance };
@@ -2002,7 +2101,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const purpose = f.adds.length ? `Adds ${f.adds.slice(0, 2).join(' and ').toLowerCase()}` : f.parts.meta >= 0.7 ? 'Secures a priority hero' : f.parts.flex ? 'Keeps lanes hidden' : 'Comfort pick';
       return {
         purpose,
-        synergy: f.pairs.length ? `Pairs with ${names(f.pairs.slice(0, 2))}` : 'No listed pairing yet',
+        synergy: teamFit(h, team, enemies).why[0] || (f.pairs.length ? `Pairs with ${names(f.pairs.slice(0, 2))}` : 'No listed pairing yet'),
         matchup: f.beats.length ? `Good into ${names(f.beats.slice(0, 2))}` : f.nuance.hits[0] ? f.nuance.hits[0].short : 'No edge yet',
         weakness: f.losesTo.length ? `Loses to ${names(f.losesTo.slice(0, 2))}` : open.length ? `${names(open)} can still answer it` : 'No listed counter open'
       };
@@ -2152,7 +2251,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     function computeGoalComp(side, used, prevGoal, options = {}) {
       const opp = side === 'blue' ? 'red' : 'blue';
       const lockedAllies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x));
-      const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      let enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
+      if (side === mySide && options.vsEnemy) enemies = expectedEnemy(enemies, used);
       const lockedNames = new Set(lockedAllies.map(h => h.name));
       const lockedAssign = assignRolesBestEffort(lockedAllies);
       if (side === mySide && !fredAllowed(lockedAllies, enemies)) used = new Set([...used, 'Fredrinn']);
@@ -2575,17 +2675,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         }
       }
 
-      if (side === mySide && !lockedAssign.Mid) {
-        const order = wantsValir(enemies) ? ['Valir', 'Xavier'] : ['Xavier', 'Valir'];
-        const mids = candidatesFor(side, 'Mid', used);
-        const pick = order.map(n => mids.find(h => h.name === n)).find(Boolean);
-        if (pick) { byRole.Mid = pick; roleRationale.Mid = pick.name === 'Valir' ? 'Pushes off their close-range control' : 'First-choice mid'; }
-      }
-
       // Signature five. A hero who is banned or taken leaves that lane to the best replacement.
       if (side === mySide && poolOn && !chosenPair()) {
         for (const [lane, name] of Object.entries(SIGNATURE)) {
-          if (lockedAssign[lane] || (lane === 'Mid' && wantsValir(enemies)) || (duoPlan() && name === 'Yu Zhong')) continue;
+          if (lockedAssign[lane] || lane === 'Mid' || (duoPlan() && name === 'Yu Zhong')) continue;
           const h = candidatesFor(side, lane, used).find(x => x.name === name);
           if (!h || (name === 'Yu Zhong' && enemies.filter(e => counterWeight(e, h) > 0).length >= 2)) continue;
           const other = ALL_ROLES.find(r => r !== lane && byRole[r]?.name === name);
@@ -2609,12 +2702,25 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (side === mySide && duoPlan()) {
         for (const name of ['Xavier', 'Belerick', 'Carmilla']) {
           if (ALL_ROLES.some(r => byRole[r]?.name === name)) continue;
+          if (name === 'Xavier') continue;
           for (const lane of name === 'Xavier' ? ['Mid'] : ['EXP', 'Roam']) {
             if (lockedAssign[lane] || planPriority(byRole[lane]?.name)) continue;
             const h = candidatesFor(side, lane, used).find(x => x.name === name);
             if (h) { byRole[lane] = h; roleRationale[lane] = 'Priority in this plan'; break; }
           }
         }
+      }
+
+      // Mid: scored on this draft and team fit. Dori and Xavier only get a small nudge to settle close calls.
+      if (side === mySide && !lockedAssign.Mid) {
+        const others = ALL_ROLES.filter(r => r !== 'Mid').map(r => byRole[r]).filter(Boolean);
+        const nudge = { Dori: 3, Xavier: 2 };
+        const top = candidatesFor(side, 'Mid', used)
+          .filter(h => h.name !== 'Rafaela' && !others.some(o => o.name === h.name))
+          .map(h => ({ h, fit: teamFit(h, others, enemies), v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, 'Mid')
+              + frameworkScore(h, others, enemies, side, 'Mid').total * 0.12 + (nudge[h.name] || 0) }))
+          .sort((a, b) => b.v - a.v)[0];
+        if (top) { byRole.Mid = top.h; roleRationale.Mid = top.fit.why.join('. ') || 'Best-scoring mid for this draft'; }
       }
 
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
@@ -2741,6 +2847,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const enemyLikely = isBanStep && side === mySide ? predictEnemy(mySide) : null;
       const enemyNeeds = openLanesFor(enemies);
       if (isBanStep && poolOn && side === mySide) candidates = candidates.filter(h => !TEAM_CORE.includes(h.name));
+      if (isBanStep && side === mySide) candidates = [...new Set([...candidates, ...HEROES.filter(h => (FIRST_BANS.includes(h.name) || (enemyMains().includes(h.name) && !PLAYER_ORDER[h.name] && !activeGoal.names.has(h.name))) && !blocked.has(h.name))])];
       if (!isBanStep && poolOn && side === mySide) {
         const taken = assignRolesBestEffort(allies);
         const ours = new Map();
@@ -2853,7 +2960,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const mainReason = GOD_PICKS.includes(h.name) && !engager ? 'M8 god pick: ban it or they can take it' : `${category}: ${fills.length ? `${whyBan} • they still need ${fills.join('/')}` : whyBan}`;
           const nuanceLine = (chips.find(c => c.cls === 'c') && chips.find(c => c.cls === 'n')) ? chips.find(c => c.cls === 'n').txt : '';
           return {
-            hero: h, role: h.role, isFlexSlot: false, isFlexHero, score: Math.round(score),
+            hero: h, role: h.role, isFlexSlot: false, isFlexHero,
+            score: Math.round(score) + (side === mySide && FIRST_BANS.includes(h.name) ? 10000 - 100 * FIRST_BANS.indexOf(h.name) : side === mySide && enemyMains().includes(h.name) ? 500 : 0),
             tag: 'BAN', reason: mainReason, nuanceLine, chips, oddsDelta: 0,
             cHitsCount: cBanTotal > 0 ? 1 : 0, nuanceCount: hasBanNuance ? threatNuance.count : 0, sHitsCount: 0, isGoalPick: false,
             hasM: meta.isMetaViable, hasC: cBanTotal > 0, hasN: hasBanNuance, meta
@@ -3365,6 +3473,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       enhanceTappables();
       // Re-rendering replaces elements, so put keyboard focus back.
       if (focusKey && document.activeElement === document.body) document.querySelector(`[onclick="${CSS.escape(focusKey)}"]`)?.focus();
+      renderEnemy();
     }
 
     // --- LIVE META SYNC (preserves mlbb_draft_coach_last_meta_v1 localStorage!) ---

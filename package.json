@@ -1,6 +1,6 @@
 {
   "name": "kodigo-ni-shein",
-  "version": "49.0.0",
+  "version": "55.0.0",
   "type": "module",
   "scripts": {
     "start": "node server.js"

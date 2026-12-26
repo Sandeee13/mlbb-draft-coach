@@ -1,10 +1,14 @@
-# Kodigo ni Shein v49
+# Kodigo ni Shein v55
 
 > The Coach and Analytics tabs have been removed; notes below that mention them are history. Comfort ratings are per lane.
 
+- First bans are always Hirara, Marcel, then Lukas (`FIRST_BANS`).
+
+- Enemy Comfort tab: their comfort heroes per lane (saved per phone) shape the draft, predictions and bans.
+
 - Sides are shown as First pick and Second pick.
 
-- Signature plan is fixed: Yu Zhong, Aulus, Xavier, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
+- Signature plan is fixed: Yu Zhong, Aulus, Dori, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
 
 - Planned draft drop-down in the team panel: Signature, Freya gold + YSS, Kimmy + Estes, Karrie + Kalea, Ixia + Diggie.
 - Meta picks first; a pair is taken together when possible and not opened while the other half is exposed.
@@ -13,7 +17,7 @@
 
 - While a tested duo is possible, Yu Zhong has no priority: EXP is whoever helps the five most.
 
-- Mid: Xavier first; Valir when the enemy has two or more close-range control heroes (`CLOSE_CC`).
+- Mid: every open mid (except Rafaela) is scored on the draft plus team fit (`FIT`, `ENGAGERS`, `DASHERS`; applies to every lane). Dori and Xavier get a small nudge only.
 
 - Tested duos (`DUOS`: Karrie+Kalea, Ixia+Diggie, Kimmy+Estes): the plan is built around one with Yu Zhong. Kimmy and Estes added to the team pool. Diggie or Estes drafts need a tank from another lane (usually Fredrinn).
 - Ranked mode: 5 bans per team (3 each, then 2 each), then picks.
@@ -97,7 +101,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v49-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v55-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v49**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v55**).
