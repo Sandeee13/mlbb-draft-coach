@@ -477,6 +477,13 @@
       #phaseBar { padding: 3px 8px; }
       #turnIcon, #turnTitle { font-size: 19px; }
     }
+    /* Short computer windows: keep all five team rows in view. */
+    @media (min-width: 600px) and (min-height: 521px) and (max-height: 720px) {
+      .dx-side { grid-template-rows: 18px repeat(5, minmax(36px, 1fr)); }
+      .dx-side .dx-face { width: 24px; height: 24px; font-size: 10px; }
+      .dx-side .dx-who b, .dx-side .dx-who small { line-height: 1.15; }
+      #callBar { max-height: 150px; overflow-y: auto; }
+    }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -682,6 +689,10 @@
     const stillPossible = pair => pair.every(n => state[mySide + 'Picks'].includes(n) || !getUsed().has(n));
     const chosenPair = () => { const d = PLANS[planPick].pair; return d && stillPossible(d) ? d : null; };
     const activeDuos = () => chosenPair() ? [chosenPair()] : [];
+    // In the duo plans Yu Zhong loses his priority to these three, even if the pair gets broken.
+    const duoPlan = () => Boolean(PLANS[planPick].pair);
+    const DUO_PLAN_PRIORITY = ['Belerick', 'Carmilla', 'Xavier'];
+    const planPriority = name => duoPlan() && (DUO_PLAN_PRIORITY.includes(name) || Boolean(chosenPair()?.includes(name)));
     function setPlan(key) {
       planPick = PLANS[key] ? key : 'signature';
       try { localStorage.setItem(PLAN_KEY, planPick); } catch {}
@@ -690,19 +701,20 @@
     }
     function planSelectHtml() {
       const d = PLANS[planPick].pair;
-      const broken = d && state && !stillPossible(d) ? `<div style="font-size:11px;color:#fda4af;">${escHtml(d.filter(n => getUsed().has(n) && !state[mySide + 'Picks'].includes(n)).join(', '))} gone: using Signature</div>` : '';
+      const broken = d && state && !stillPossible(d) ? `<div style="font-size:11px;color:#fda4af;">${escHtml(d.filter(n => getUsed().has(n) && !state[mySide + 'Picks'].includes(n)).join(', '))} gone: Belerick, Carmilla and Xavier stay priority</div>` : '';
       return `<select class="dx-plan" aria-label="Planned draft" onchange="setPlan(this.value)">${Object.entries(PLANS).map(([k, v]) => `<option value="${k}"${k === planPick ? ' selected' : ''}>${v.label}</option>`).join('')}</select>${broken}`;
     }
     // A tested duo is still possible when neither hero is banned or taken by the enemy.
     // While one is, Yu Zhong gets no priority: EXP goes to whoever helps the five most.
     function duoOpen() {
+      if (duoPlan()) return true;   // same effect: no special claim for Yu Zhong
       if (!poolOn) return false;
       const used = getUsed(), ours = state[mySide + 'Picks'];
       return activeDuos().some(d => d.every(n => ours.includes(n) || !used.has(n)));
     }
     // Our players' comfort order (outranks the plain pro meta bonus).
     const PLAYER_ORDER = { Obsidia: 52, Beatrix: 46, Brody: 40, Clint: 34, Xavier: 28 };
-    const metaBonus = h => 30 * m8(h) + (PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' && !duoOpen() ? 30 : PRO_META.has(h.name) ? 18 : 0));
+    const metaBonus = h => 30 * m8(h) + (PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' && duoPlan() ? 0 : h.name === 'Yu Zhong' && !duoOpen() ? 30 : PRO_META.has(h.name) ? 18 : 0));
 
     function applyTierRules() {
       const picks = HEROES.map(h => h.pr).filter(v => v != null).sort((a, b) => a - b);
@@ -941,6 +953,13 @@
       return n;
     }
     function banAll(names) { names.forEach(assignHero); }
+    // Locks both heroes of a double pick. One Undo takes both back.
+    function pickBoth(first, second) {
+      const before = undoStack.length;
+      assignHero(first);
+      assignHero(second);
+      if (undoStack.length === before + 2) { undoStack.pop(); saveDraft(); }
+    }
 
     function getStep() {
       for (const s of sequence()) {
@@ -1871,7 +1890,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // With one pick this turn, don't open a pair whose other half they could grab.
       const partnerAtRisk = x => duoNow && lockedHalves === 0 && win.picksNow < 2 && duoNow.includes(x.hero.name)
         && duoNow.some(n => n !== x.hero.name && 1 - Math.pow(1 - (predicted.byName.get(n)?.p || 0), win.enemyActs) >= 0.15);
-      const group = x => lockedHalves === 1 && duoNow.includes(x.hero.name) ? -2 : holdExp(x) ? 9 : partnerAtRisk(x) ? 5 : GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
+      const group = x => lockedHalves === 1 && duoNow.includes(x.hero.name) ? -3 : planPriority(x.hero.name) && !partnerAtRisk(x) ? -2 : holdExp(x) ? 9 : partnerAtRisk(x) ? 5 : GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
       items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0) || b.risk - a.risk);
       // Two picks in a row: take the pair together.
       if (duoNow && lockedHalves === 0 && win.picksNow >= 2) {
@@ -1898,7 +1917,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }
       // Denial: take a hero the enemy wants, but only if it also works in one of our open lanes.
       const deny = win.enemyActs ? findDenial(items, team, predicted, win, enemies) : null;
-      if (deny && !(duoNow && (deny.lane === 'EXP' || duoNow.includes(items[0]?.hero.name))) && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex || GOD_PICKS.includes(items[0].hero.name))))) {
+      if (deny && !planPriority(items[0]?.hero.name) && !(duoNow && (deny.lane === 'EXP' || duoNow.includes(items[0]?.hero.name))) && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex || GOD_PICKS.includes(items[0].hero.name))))) {
         const i = items.findIndex(x => x.lane === deny.lane);
         if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
         items.unshift(deny);
@@ -2065,7 +2084,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       ALL_ROLES.forEach(r => { const h = currentBestComp.byRole[r]; if (h) plan[r] = h; });
       const size = Math.min(turns.now.length, 2, items.length);
       // With a duo planned, EXP is not a candidate while other lanes can still be taken.
-      const early = duoIn(team) ? items.filter(x => x.lane !== 'EXP') : items;
+      const early = duoIn(team) && !duoPlan() ? items.filter(x => x.lane !== 'EXP') : items;
       const lines = combos((early.length >= size ? early : items).slice(0, 6), size)
         .filter(c => new Set(c.map(x => x.lane)).size === c.length)
         .map(c => ({ ...simulateLine(c.map(x => x.hero), { ...plan }, turns), items: c }));
@@ -2073,7 +2092,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // The line the rules above would have taken.
       const base = lines.find(l => l.items.every(x => items.indexOf(x) < size)) || lines[0];
       lines.sort((a, b) => b.value - a.value);
-      const margin = GOD_PICKS.includes(base.items[0].hero.name) || duoIn(team)?.includes(base.items[0].hero.name) || lines.some(l => l.items.some(x => duoIn(team)?.includes(x.hero.name))) && duoIn(team) && !duoIn(team).every(n => picksOf(mySide).some(h => h.name === n)) ? Infinity : base.items[0].contested && base.items[0].flex ? LA_MARGIN_FLEX : LA_MARGIN;
+      const margin = duoPlan() || GOD_PICKS.includes(base.items[0].hero.name) || duoIn(team)?.includes(base.items[0].hero.name) || lines.some(l => l.items.some(x => duoIn(team)?.includes(x.hero.name))) && duoIn(team) && !duoIn(team).every(n => picksOf(mySide).some(h => h.name === n)) ? Infinity : base.items[0].contested && base.items[0].flex ? LA_MARGIN_FLEX : LA_MARGIN;
       const chosen = lines[0].value - base.value >= margin ? lines[0] : base;
       const changed = chosen !== base;
       const front = items.filter(x => chosen.items.includes(x));
@@ -2105,7 +2124,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const counters = allies.filter(a => counterWeight(x.hero, getHero(a)) > 0);
         const pairs = enemies.filter(e => synWeight(x.hero, e) >= 13).map(e => e.name);
         for (const item of items) {
-          const hero = (chosenPair() || SIGNATURE[item.lane] !== item.hero.name) && !duoIn(team)?.includes(item.hero.name) && candidatesFor(mySide, item.lane, getUsed()).find(h => h.name === name);
+          const hero = (chosenPair() || SIGNATURE[item.lane] !== item.hero.name) && !duoIn(team)?.includes(item.hero.name) && !planPriority(item.hero.name) && candidatesFor(mySide, item.lane, getUsed()).find(h => h.name === name);
           if (!hero) continue;
           const swapped = team.map(t => t.name === item.hero.name ? hero : t);
           if (!hasTank(swapped)) continue;
@@ -2566,7 +2585,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // Signature five. A hero who is banned or taken leaves that lane to the best replacement.
       if (side === mySide && poolOn && !chosenPair()) {
         for (const [lane, name] of Object.entries(SIGNATURE)) {
-          if (lockedAssign[lane] || (lane === 'Mid' && wantsValir(enemies))) continue;
+          if (lockedAssign[lane] || (lane === 'Mid' && wantsValir(enemies)) || (duoPlan() && name === 'Yu Zhong')) continue;
           const h = candidatesFor(side, lane, used).find(x => x.name === name);
           if (!h || (name === 'Yu Zhong' && enemies.filter(e => counterWeight(e, h) > 0).length >= 2)) continue;
           const other = ALL_ROLES.find(r => r !== lane && byRole[r]?.name === name);
@@ -2583,6 +2602,18 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
             .filter(h => !['Freya', 'Yi Sun-shin', 'Ixia', 'Fredrinn', 'Rafaela'].includes(h.name) && !ALL_ROLES.some(r => byRole[r]?.name === h.name))
             .sort((a, b) => edgeOf(b, lane) - edgeOf(a, lane))[0];
           if (next) byRole[lane] = next;
+        }
+      }
+
+      // Duo plans: seat the priority heroes wherever the pair and locked picks leave room.
+      if (side === mySide && duoPlan()) {
+        for (const name of ['Xavier', 'Belerick', 'Carmilla']) {
+          if (ALL_ROLES.some(r => byRole[r]?.name === name)) continue;
+          for (const lane of name === 'Xavier' ? ['Mid'] : ['EXP', 'Roam']) {
+            if (lockedAssign[lane] || planPriority(byRole[lane]?.name)) continue;
+            const h = candidatesFor(side, lane, used).find(x => x.name === name);
+            if (h) { byRole[lane] = h; roleRationale[lane] = 'Priority in this plan'; break; }
+          }
         }
       }
 
@@ -3252,7 +3283,9 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const head = `Take ${take.map(x => escHtml(x.hero.name)).join(' + ')}`;
       const card = draftCard(first.hero, ALL_ROLES.map(r => currentBestComp.byRole[r]).filter(Boolean), enemies);
       const future = plan.ahead ? lookAheadText(plan.ahead.chosen) : '';
-      show(head, `${future ? `<span class="dx-later">If you do: ${escHtml(future)}</span><br>` : ''}<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, go(first.hero, 'Pick'));
+      show(head, `${future ? `<span class="dx-later">If you do: ${escHtml(future)}</span><br>` : ''}<b>${first.lane}</b> • ${escHtml(reason)}${later ? ` <span class="dx-later">• ${escHtml(later)}</span>` : ''}<br><small>${escHtml(`${card.purpose} • ${card.synergy} • ${card.weakness}`)}</small>`, warn, take.length > 1
+        ? `<button class="dx-go" onclick="pickBoth('${escAttr(take[0].hero.name)}','${escAttr(take[1].hero.name)}')">Pick both</button>`
+        : go(first.hero, 'Pick'));
     }
 
 

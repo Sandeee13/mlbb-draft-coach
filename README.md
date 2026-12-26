@@ -81,6 +81,9 @@ Key upgrades from v20:
 ## Tournament bans
 Bans alternate one at a time with no duplicates: 1st pick opens the first ban phase, 2nd pick opens the second.
 
+## Duo plans
+With a duo plan chosen, Belerick, Carmilla and Xavier are prioritized and Yu Zhong gets no priority, even if the duo gets broken. The Signature plan is unchanged.
+
 ## Custom Draft mode
 Same order as Tournament (3 bans each, 6 picks, 2 bans each, 4 picks), but the two teams ban at the same time and may ban the same hero.
 
