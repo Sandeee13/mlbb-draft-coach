@@ -1,8 +1,23 @@
-# MLBB Live Draft Coach v41
+# MLBB Live Draft Coach v48
+
+- Signature plan is fixed: Yu Zhong, Aulus, Xavier, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
+
+- Planned draft drop-down in the team panel: Signature, Freya gold + YSS, Kimmy + Estes, Karrie + Kalea, Ixia + Diggie.
+- Meta picks first; a pair is taken together when possible and not opened while the other half is exposed.
+
+- With a tested duo planned, the duo is picked first and EXP last, chosen to counter the enemy EXP laner.
+
+- While a tested duo is possible, Yu Zhong has no priority: EXP is whoever helps the five most.
+
+- Mid: Xavier first; Valir when the enemy has two or more close-range control heroes (`CLOSE_CC`).
+
+- Tested duos (`DUOS`: Karrie+Kalea, Ixia+Diggie, Kimmy+Estes): the plan is built around one with Yu Zhong. Kimmy and Estes added to the team pool. Diggie or Estes drafts need a tank from another lane (usually Fredrinn).
+- Ranked mode: 5 bans per team (3 each, then 2 each), then picks.
+- If the enemy picks Minsitthar or Khufra, dash-reliant heroes are no longer suggested.
 
 - Ixia needs a setter (`IXIA_SETTERS`: Atlas, Tigreal, Kaja). The pick call suggests her only after one is locked.
 - Against two or more enemy tanks, a tank shredder (`SHREDDERS`) is favoured. Single-target lockdown pairs with `FOCUS_DPS`.
-- M8 Wildcard meta (`M8_CONTEST`, `GOD_PICKS`): Kalea and Freya are taken or banned first; Freya takes EXP over Yu Zhong while open.
+- M8 Wildcard meta (`M8_CONTEST`, `GOD_PICKS`): Kalea and Freya are taken or banned first; Freya takes EXP only when Yu Zhong is unavailable.
 - Look-ahead: simulates each candidate pick, the enemy's likely replies and our answer (`LA_REPLIES`, `LA_MARGIN`). Details are on the Coach tab.
 - Contested heroes (pick + ban rate 30%+) are taken first, flex ones ahead of all others. Enemy prediction ignores our comfort bonus.
 - Draft framework: picks are scored by meta, comfort, synergy, composition, counter and flexibility, in that order (`FW_WEIGHTS`, `FW_LATE`). The Coach tab shows the win condition, 10 composition needs, a final check and the purpose of each pick. Bans are labelled by category.
@@ -60,7 +75,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Deploy (GitHub + Render)
-1. Unzip `mlbb-draft-coach-v41-deploy.zip`.
+1. Unzip `mlbb-draft-coach-v48-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `mlbb-draft-coach` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v41**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v48**).

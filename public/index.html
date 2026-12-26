@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MLBB Draft Coach v41</title>
+  <title>MLBB Draft Coach v48</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -428,6 +428,7 @@
     }
     #ourTeam .dx-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
     .dx-other { padding: 3px 8px; font-size: 11.5px; min-height: 28px; border-color: var(--gold); color: var(--gold); }
+    .dx-plan { width: 100%; min-height: 30px; font-size: 11.5px; padding: 3px 4px; margin-bottom: 4px; }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -436,14 +437,14 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v41</span>
+        MLBB Draft Coach <span style="font-size:12px;color:var(--gold);font-weight:700;">v48</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
     <div class="top-controls">
       <select id="modeSelect" onchange="changeMode(this.value)">
         <option value="mpl">MPL (10 Ban)</option>
-        <option value="ranked">Ranked (6 Ban)</option>
+        <option value="ranked">Ranked (10 Ban)</option>
       </select>
       <button class="btn-ghost" onclick="syncLiveMeta(true)" title="Refresh live stats">Sync</button>
       <button class="btn-red" onclick="resetDraft()">Reset</button>
@@ -608,9 +609,12 @@
         { type:'pick', side:'red', idx:4 }
       ],
       ranked: [
+        // 3 bans each, then 2 more each, then all the picks
         { type:'ban', side:'blue', idx:0 }, { type:'ban', side:'red', idx:0 },
         { type:'ban', side:'blue', idx:1 }, { type:'ban', side:'red', idx:1 },
         { type:'ban', side:'blue', idx:2 }, { type:'ban', side:'red', idx:2 },
+        { type:'ban', side:'blue', idx:3 }, { type:'ban', side:'red', idx:3 },
+        { type:'ban', side:'blue', idx:4 }, { type:'ban', side:'red', idx:4 },
         { type:'pick', side:'blue', idx:0 },
         { type:'pick', side:'red', idx:0 }, { type:'pick', side:'red', idx:1 },
         { type:'pick', side:'blue', idx:1 }, { type:'pick', side:'blue', idx:2 },
@@ -665,9 +669,46 @@
     // Contested so hard that we take or ban them on sight.
     const GOD_PICKS = ['Kalea', 'Freya'];
     const m8 = h => M8_CONTEST[h.name] || 0;
+    // --- PLANNED DRAFTS (drop-down in our team panel) ---
+    const PLANS = {
+      signature: { label: 'Signature (YZ, Aulus, Xavier, Beatrix, Belerick)' },
+      freya: { label: 'Freya gold + YSS', pair: ['Freya', 'Yi Sun-shin'] },
+      kimmy: { label: 'Kimmy + Estes', pair: ['Kimmy', 'Estes'] },
+      karrie: { label: 'Karrie + Kalea', pair: ['Karrie', 'Kalea'] },
+      ixia: { label: 'Ixia + Diggie', pair: ['Ixia', 'Diggie'] }
+    };
+    const LANE_OF = { Karrie: 'Gold', Kalea: 'Roam', Ixia: 'Gold', Diggie: 'Roam', Kimmy: 'Gold', Estes: 'Roam', Freya: 'Gold', 'Yi Sun-shin': 'Jungle' };
+    const SIGNATURE = { EXP: 'Yu Zhong', Jungle: 'Aulus', Mid: 'Xavier', Gold: 'Beatrix', Roam: 'Belerick' };
+    // The tested pairs, used when one is chosen from the drop-down.
+    const SIGNATURE_DUOS = [['Karrie', 'Kalea'], ['Ixia', 'Diggie'], ['Kimmy', 'Estes']];
+    const PLAN_KEY = 'mlbb_plan_v1';
+    let planPick = 'signature';
+    try { const saved = localStorage.getItem(PLAN_KEY); if (PLANS[saved]) planPick = saved; } catch {}
+    const stillPossible = pair => pair.every(n => state[mySide + 'Picks'].includes(n) || !getUsed().has(n));
+    const chosenPair = () => { const d = PLANS[planPick].pair; return d && stillPossible(d) ? d : null; };
+    const activeDuos = () => chosenPair() ? [chosenPair()] : [];
+    function setPlan(key) {
+      planPick = PLANS[key] ? key : 'signature';
+      try { localStorage.setItem(PLAN_KEY, planPick); } catch {}
+      altAvoid.clear(); altPresses = 0;
+      prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = [];
+      render();
+    }
+    function planSelectHtml() {
+      const d = PLANS[planPick].pair;
+      const broken = d && state && !stillPossible(d) ? `<div style="font-size:11px;color:#fda4af;">${escHtml(d.filter(n => getUsed().has(n) && !state[mySide + 'Picks'].includes(n)).join(', '))} gone: using Signature</div>` : '';
+      return `<select class="dx-plan" aria-label="Planned draft" onchange="setPlan(this.value)">${Object.entries(PLANS).map(([k, v]) => `<option value="${k}"${k === planPick ? ' selected' : ''}>${v.label}</option>`).join('')}</select>${broken}`;
+    }
+    // A tested duo is still possible when neither hero is banned or taken by the enemy.
+    // While one is, Yu Zhong gets no priority: EXP goes to whoever helps the five most.
+    function duoOpen() {
+      if (!poolOn) return false;
+      const used = getUsed(), ours = state[mySide + 'Picks'];
+      return activeDuos().some(d => d.every(n => ours.includes(n) || !used.has(n)));
+    }
     // Our players' comfort order (outranks the plain pro meta bonus).
     const PLAYER_ORDER = { Obsidia: 52, Beatrix: 46, Brody: 40, Clint: 34, Xavier: 28 };
-    const metaBonus = h => 30 * m8(h) + (PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' ? 30 : PRO_META.has(h.name) ? 18 : 0));
+    const metaBonus = h => 30 * m8(h) + (PLAYER_ORDER[h.name] ?? (h.name === 'Yu Zhong' && !duoOpen() ? 30 : PRO_META.has(h.name) ? 18 : 0));
 
     function applyTierRules() {
       const picks = HEROES.map(h => h.pr).filter(v => v != null).sort((a, b) => a - b);
@@ -678,7 +719,7 @@
         const banDriven = h.pr != null && h.pr < typicalPick && h.br >= 0.10 && !(h.wr >= 0.53);
         if (banDriven && ['SS', 'S+', 'S'].includes((h.tier || '').toUpperCase())) h.tier = 'A';
         // Pro meta outranks the public stats; Yu Zhong and the M8 god picks stay on top.
-        if (h.name === 'Yu Zhong' || GOD_PICKS.includes(h.name)) h.tier = 'SS';
+        if (GOD_PICKS.includes(h.name)) h.tier = 'SS';
         else if (m8(h) && h.tier !== 'SS') h.tier = 'S+';
         else if ((PRO_META.has(h.name) || PLAYER_ORDER[h.name]) && h.tier !== 'SS') h.tier = 'S+';
       });
@@ -700,8 +741,8 @@
       EXP: 'Yu Zhong,Uranus,Esmeralda,Freya,Barats,Phoveus,Masha,Lapu-Lapu,Sora,Paquito,Lukas,Cici,Guinevere,Terizla,Belerick,Carmilla',
       Jungle: 'Aulus,Nolan,Aamon,Suyou,Yi Sun-shin,Hirara,Alice,Fredrinn,Lukas',
       Mid: 'Eudora,Vexana,Aurora,Valir,Lylia,Valentina,Yve,Xavier,Zhuxin,Zetian,Rafaela',
-      Roam: 'Tigreal,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur',
-      Gold: 'Freya,Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude'
+      Roam: 'Tigreal,Diggie,Belerick,Carmilla,Atlas,Khufra,Badang,Kalea,Marcel,Minotaur,Estes',
+      Gold: 'Freya,Brody,Beatrix,Obsidia,Melissa,Ixia,Miya,Bruno,Clint,Moskov,Karrie,Hanabi,Claude,Kimmy'
     };
     // The comp is built around these whenever they are still available.
     const TEAM_CORE = ['Yu Zhong', 'Belerick', 'Carmilla'];
@@ -712,17 +753,35 @@
     // For our side only, a hero plays the lanes our team plays it in.
     function heroFor(side, h) {
       let lanes = poolOn && side === mySide && TEAM_ROLES[h.name];
+      // In the Freya + YSS plan she is the gold laner, so her pick must not fill EXP.
+      if (lanes && h.name === 'Freya' && chosenPair()?.includes('Freya')) lanes = ['Gold'];
       // Yu Zhong has first claim on EXP: Belerick and Carmilla go there only once he is banned or taken by the enemy.
       if (lanes && ['Belerick', 'Carmilla'].includes(h.name)) {
         const ours = state[side + 'Picks'];
         const yuZhongGone = getUsed().has('Yu Zhong') && !ours.includes('Yu Zhong');
         const bothOurs = ours.includes('Belerick') && ours.includes('Carmilla');
-        if (!yuZhongGone && !bothOurs) lanes = ['Roam'];
+        if (!yuZhongGone && !bothOurs && !duoOpen()) lanes = ['Roam'];
       }
       return lanes ? { ...h, role: lanes.includes(h.role) ? h.role : lanes[0], viableRoles: lanes } : h;
     }
     // Heroes that may be suggested for a lane. Falls back to everyone if our pool for it is all gone.
+    // --- DASH LOCKDOWN ---
+    // These stop dashes and blinks in an area.
+    const DASH_BLOCKERS = ['Minsitthar', 'Khufra'];
+    const relies_on_dash = h => h.name !== 'Khufra' && h.name !== 'Karrie' && h.name !== 'Kalea' && Boolean(HEROES.find(x => x.name === h.name)?.eTraits?.includes('dash_reliant'));
+    const enemyBlocker = () => picksOf(otherSide(mySide)).find(h => DASH_BLOCKERS.includes(h.name));
+    // Once the enemy has one, drop our dash heroes (unless that would leave nothing).
+    function dropBlockedDashers(list) {
+      if (!enemyBlocker()) return list;
+      const safe = list.filter(h => !relies_on_dash(h));
+      return safe.length ? safe : list;
+    }
+
     function candidatesFor(side, lane, used) {
+      const list = lanePool(side, lane, used);
+      return side === mySide ? dropBlockedDashers(list) : list;
+    }
+    function lanePool(side, lane, used) {
       const open = HEROES.filter(h => !used.has(h.name) && !(side === mySide && NEVER_SUGGEST.has(h.name)));
       if (poolOn && side === mySide) {
         const ours = open.filter(h => TEAM_ROLES[h.name]).map(h => heroFor(side, h)).filter(h => h.viableRoles.includes(lane));
@@ -749,7 +808,7 @@
     // Ignore anything saved that does not fit the current format.
     function useDraft(d) {
       if (!d || !SEQUENCES[d.mode] || !d.state) return false;
-      const bans = d.mode === 'mpl' ? 5 : 3;
+      const bans = 5;
       const ok = ['blueBans', 'redBans', 'bluePicks', 'redPicks'].every(k => Array.isArray(d.state[k])
         && d.state[k].length === (k.endsWith('Bans') ? bans : 5) && d.state[k].every(n => n === null || HERO_BY_NAME[n]));
       if (ok) { mode = d.mode; state = d.state; }
@@ -801,7 +860,7 @@
     let state = emptyState();
 
     function emptyState() {
-      const bc = mode === 'mpl' ? 5 : 3;
+      const bc = 5;
       return {
         blueBans: Array(bc).fill(null),
         redBans: Array(bc).fill(null),
@@ -865,7 +924,7 @@
       const out = [];
       let bans = [];
       const flush = () => {
-        out.push(...bans.sort((a, b) => (b.side === mySide) - (a.side === mySide) || a.idx - b.idx));
+        out.push(...bans.sort((a, b) => (a.idx >= 3) - (b.idx >= 3) || (b.side === mySide) - (a.side === mySide) || a.idx - b.idx));
         bans = [];
       };
       for (const s of SEQUENCES[mode]) {
@@ -1421,8 +1480,17 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const focusPairs = team => team.some(h => LOCKDOWN.has(h.name)) && team.some(h => FOCUS_DPS.has(h.name));
 
     // Ixia needs a setter who pulls or clumps enemies into her spread. She is never suggested without one.
-    const IXIA_SETTERS = new Set(['Atlas', 'Tigreal', 'Kaja']);
+    const IXIA_SETTERS = new Set(['Atlas', 'Tigreal', 'Kaja', 'Diggie']); // Diggie: the team's tested duo
     const hasSetter = team => team.some(h => IXIA_SETTERS.has(h.name));
+
+    // --- TESTED DUOS ---
+    // Our Gold + Roam pairs. The plan is built around one of them plus Yu Zhong.
+    const duoIn = team => activeDuos().find(d => d.every(n => team.some(h => h.name === n)));
+
+    // --- MID CHOICE ---
+    // Xavier first. Valir when they must come close to land hard-to-dodge control: he pushes them off and cleanses himself.
+    const CLOSE_CC = new Set(['Atlas','Tigreal','Khufra','Minotaur','Akai','Johnson','Guinevere','Chou','Jawhead','Ruby','Badang','Gatotkaca','Hylos','Belerick','Grock','Terizla','Minsitthar','Barats','Lolita','Kaja','Silvanna']);
+    const wantsValir = opp => opp.filter(h => CLOSE_CC.has(h.name)).length >= 2;
 
     // Raw strength of one team against another. Both teams go through this same function.
     function scoreSide(team, opp) {
@@ -1463,6 +1531,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         else if (team.length >= 5) quality -= 1.5;
       }
       if (focusPairs(team)) synergy += 1.5;
+      if (duoIn(team)) synergy += 2;
       if (team.some(h => h.name === 'Ixia')) {
         if (hasSetter(team)) synergy += 1.5;
         else if (team.length >= 5) quality -= 3;
@@ -1707,7 +1776,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const team = ALL_ROLES.map(r => best.byRole[r]).filter(Boolean);
       const value = (t, lane, h) => evaluateTeamOdds(t, enemies).objectiveScore
         + COMFORT_ODDS[comfortOf(mySide, h)]
-        + (best.counterMode && poolOn && TEAM_CORE.includes(h.name) ? CORE_EDGE : 0)
+        + (best.counterMode && poolOn && TEAM_CORE.includes(h.name) && !(h.name === 'Yu Zhong' && duoOpen()) ? CORE_EDGE : 0)
         + (best.counterMode ? laneBonus(lane, h, enemyInfo) : 0);
 
       const jgLocked = picksOf(mySide).some(h => TANK_JG.has(h.name));
@@ -1735,8 +1804,22 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // Contested = picked or banned in a large share of games.
       const contest = x => Math.max(m8(x.hero), (x.hero.br || 0) + (x.hero.pr || 0));
       items.forEach(x => { x.contested = contest(x) >= 0.3; });
-      const group = x => GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
-      items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0));
+      const duoNow = duoIn(ALL_ROLES.map(r => best.byRole[r]).filter(Boolean));
+      const holdExp = x => duoNow && x.lane === 'EXP';
+      const ourNames = new Set(picksOf(mySide).map(h => h.name));
+      const lockedHalves = duoNow ? duoNow.filter(n => ourNames.has(n)).length : 0;
+      // With one pick this turn, don't open a pair whose other half they could grab.
+      const partnerAtRisk = x => duoNow && lockedHalves === 0 && win.picksNow < 2 && duoNow.includes(x.hero.name)
+        && duoNow.some(n => n !== x.hero.name && 1 - Math.pow(1 - (predicted.byName.get(n)?.p || 0), win.enemyActs) >= 0.15);
+      const group = x => lockedHalves === 1 && duoNow.includes(x.hero.name) ? -2 : holdExp(x) ? 9 : partnerAtRisk(x) ? 5 : GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
+      items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0) || b.risk - a.risk);
+      // Two picks in a row: take the pair together.
+      if (duoNow && lockedHalves === 0 && win.picksNow >= 2) {
+        const i = items.findIndex(x => duoNow.includes(x.hero.name));
+        const j = items.findIndex((x, k) => k > i && duoNow.includes(x.hero.name));
+        if (i >= 0 && j > i + 1) items.splice(i + 1, 0, ...items.splice(j, 1));
+        if (i === win.picksNow - 1 && i > 0) items.unshift(...items.splice(i, 2));
+      }
 
       // With the last pick, hold the lane where the right answer depends most on who they put there.
       let save = null;
@@ -1755,7 +1838,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }
       // Denial: take a hero the enemy wants, but only if it also works in one of our open lanes.
       const deny = win.enemyActs ? findDenial(items, team, predicted, win, enemies) : null;
-      if (deny && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex || GOD_PICKS.includes(items[0].hero.name))))) {
+      if (deny && !(duoNow && (deny.lane === 'EXP' || duoNow.includes(items[0]?.hero.name))) && !(items[0] && (items[0].risk >= deny.risk || (items[0].contested && items[0].flex || GOD_PICKS.includes(items[0].hero.name))))) {
         const i = items.findIndex(x => x.lane === deny.lane);
         if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
         items.unshift(deny);
@@ -1828,7 +1911,9 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         flex: getHero(h.name).viableRoles.length >= 2 ? 1 : 0
       };
       // Shredding their tanks is a need of its own, large enough to outweigh a lower public tier.
-      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0) + (shreds ? 20 : 0);
+      const total = Object.keys(w).reduce((t, k) => t + w[k] * parts[k], 0) + (shreds ? 20 : 0)
+        // A blocker they could still take makes a dash hero risky.
+        - (side === mySide && relies_on_dash(h) && enemies.length < 5 && DASH_BLOCKERS.some(n => !getUsed().has(n)) ? 8 : 0);
       return { total, parts, adds, beats, losesTo, pairs, nuance };
     }
     // What a suggested pick is for, and where it is weak.
@@ -1953,14 +2038,16 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const plan = {};
       ALL_ROLES.forEach(r => { const h = currentBestComp.byRole[r]; if (h) plan[r] = h; });
       const size = Math.min(turns.now.length, 2, items.length);
-      const lines = combos(items.slice(0, 6), size)
+      // With a duo planned, EXP is not a candidate while other lanes can still be taken.
+      const early = duoIn(team) ? items.filter(x => x.lane !== 'EXP') : items;
+      const lines = combos((early.length >= size ? early : items).slice(0, 6), size)
         .filter(c => new Set(c.map(x => x.lane)).size === c.length)
         .map(c => ({ ...simulateLine(c.map(x => x.hero), { ...plan }, turns), items: c }));
       if (!lines.length) return null;
       // The line the rules above would have taken.
       const base = lines.find(l => l.items.every(x => items.indexOf(x) < size)) || lines[0];
       lines.sort((a, b) => b.value - a.value);
-      const margin = GOD_PICKS.includes(base.items[0].hero.name) ? Infinity : base.items[0].contested && base.items[0].flex ? LA_MARGIN_FLEX : LA_MARGIN;
+      const margin = GOD_PICKS.includes(base.items[0].hero.name) || duoIn(team)?.includes(base.items[0].hero.name) || lines.some(l => l.items.some(x => duoIn(team)?.includes(x.hero.name))) && duoIn(team) && !duoIn(team).every(n => picksOf(mySide).some(h => h.name === n)) ? Infinity : base.items[0].contested && base.items[0].flex ? LA_MARGIN_FLEX : LA_MARGIN;
       const chosen = lines[0].value - base.value >= margin ? lines[0] : base;
       const changed = chosen !== base;
       const front = items.filter(x => chosen.items.includes(x));
@@ -1997,7 +2084,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const counters = allies.filter(a => counterWeight(x.hero, getHero(a)) > 0);
         const pairs = enemies.filter(e => synWeight(x.hero, e) >= 13).map(e => e.name);
         for (const item of items) {
-          const hero = item.hero.name !== 'Yu Zhong' && candidatesFor(mySide, item.lane, getUsed()).find(h => h.name === name);
+          const hero = (chosenPair() || SIGNATURE[item.lane] !== item.hero.name) && !duoIn(team)?.includes(item.hero.name) && candidatesFor(mySide, item.lane, getUsed()).find(h => h.name === name);
           if (!hero) continue;
           const swapped = team.map(t => t.name === item.hero.name ? hero : t);
           if (!hasTank(swapped)) continue;
@@ -2017,7 +2104,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const fredUnkillable = enemies => enemies.length >= 3 && !enemies.some(canShred);
     function fredAllowed(allies, enemies) {
       return fredUnkillable(enemies)
-        || allies.some(h => h.name === 'Rafaela' || h.name === 'Fredrinn')
+        || allies.some(h => ['Rafaela', 'Fredrinn', 'Diggie', 'Estes'].includes(h.name))
         // Our roamer is locked and isn't a tank, so jungle has to be.
         || (!hasTank(allies) && allies.length > 0 && !openLanesFor(allies).includes('Roam'));
     }
@@ -2031,7 +2118,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const reset = () => { altAvoid.clear(); altPresses = 0; };
       const replan = () => { prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = []; goalLockMode = 'auto'; render(); };
       if (++altPresses > 3) reset();
-      else ALL_ROLES.forEach(r => { const h = cur.byRole[r]; if (h && h.name !== 'Yu Zhong' && !cur.lockedNames.has(h.name)) altAvoid.add(h.name); });
+      else ALL_ROLES.forEach(r => { const h = cur.byRole[r]; if (h && (h.name !== 'Yu Zhong' || duoOpen()) && !cur.lockedNames.has(h.name)) altAvoid.add(h.name); });
       replan();
       // Ran out of legal options: go back to the first comp.
       const next = currentBestComp || currentGoalComp;
@@ -2053,7 +2140,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const enemyInfo = possibleLanes(enemies);
       const laneEdge = (r, h) => counterMode ? laneBonus(r, h, enemyInfo) : 0;
       const keepPlan = goalLockMode === 'keep' && !options.vsEnemy;
-      const coreEdge = h => (counterMode && poolOn && side === mySide && TEAM_CORE.includes(h.name)) ? CORE_EDGE : 0;
+      const coreEdge = h => (counterMode && poolOn && side === mySide && TEAM_CORE.includes(h.name) && !(h.name === 'Yu Zhong' && duoOpen())) ? CORE_EDGE : 0;
       // Preference on top of matchup odds: core, player comfort, and counters the enemy can still pick.
       const exposure = new Map();
       const exposureOf = h => {
@@ -2143,7 +2230,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
 
       const seatCore = () => {
         if (counterMode || !poolOn || side !== mySide) return [];
-        const cores = TEAM_CORE.filter(n => !used.has(n)).map(n => heroFor(side, getHero(n)));
+        const cores = TEAM_CORE.filter(n => !used.has(n) && !(n === 'Yu Zhong' && duoOpen())).map(n => heroFor(side, getHero(n)));
         const lanes = ALL_ROLES.filter(r => !lockedAssign[r] && cores.some(c => c.viableRoles.includes(r)));
         let best = { seats: [], score: -Infinity };
         const tryLane = (i, seats, team, score) => {
@@ -2303,7 +2390,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }
 
       // Yu Zhong keeps EXP while he's open, unless two or more enemy picks counter him.
-      const yz = side === mySide && !lockedAssign.EXP && candidatesFor(side, 'EXP', used).find(h => h.name === 'Yu Zhong');
+      const yz = side === mySide && !duoOpen() && !lockedAssign.EXP && candidatesFor(side, 'EXP', used).find(h => h.name === 'Yu Zhong');
       if (yz && !ALL_ROLES.some(r => byRole[r]?.name === yz.name) && enemies.filter(e => counterWeight(e, yz) > 0).length < 2) {
         byRole.EXP = yz; roleRationale.EXP = 'Team priority';
       }
@@ -2314,7 +2401,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         // First try to keep a support roamer; give it up only if no other lane can hold a tank.
         for (const keepRoam of [true, false]) for (const r of fix ? [] : ALL_ROLES) {
           // A tank matters more than any core seat except Yu Zhong's.
-          if (lockedAssign[r] || byRole[r].name === 'Yu Zhong') continue;
+          if (lockedAssign[r] || (byRole[r].name === 'Yu Zhong' && !duoOpen())) continue;
           if (keepRoam && r === 'Roam' && FRAGILE_ROAM.has(byRole[r].name)) continue;
           const others = five.filter(h => h !== byRole[r]);
           for (const h of candidatesFor(side, r, used)) {
@@ -2378,13 +2465,13 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (byRole.Jungle?.name !== YSS && byRole.Gold?.name === 'Freya' && !lockedAssign.Gold) put('Gold', best('Gold', 'Freya'), 'Freya goes gold only with Yi Sun-shin');
       }
 
-      // M8 god picks take their lane while open, even over Yu Zhong.
+      // M8 god picks take their lane while open, but never Yu Zhong's: he anchors the duo drafts.
       if (side === mySide) {
         for (const name of GOD_PICKS) {
           if (ALL_ROLES.some(r => byRole[r]?.name === name)) continue;
           for (const r of ALL_ROLES) {
             // Freya's gold lane still needs Yi Sun-shin, so she goes EXP.
-            if (lockedAssign[r] || (name === 'Freya' && r !== 'EXP') || GOD_PICKS.includes(byRole[r]?.name)) continue;
+            if (lockedAssign[r] || chosenPair()?.includes(name) || (byRole[r]?.name === 'Yu Zhong' && !duoOpen()) || (name === 'Freya' && r !== 'EXP') || GOD_PICKS.includes(byRole[r]?.name)) continue;
             const god = candidatesFor(side, r, used).find(h => h.name === name);
             if (!god || !hasTank([...ALL_ROLES.filter(x => x !== r).map(x => byRole[x]).filter(Boolean), god])) continue;
             byRole[r] = god; roleRationale[r] = 'M8 god pick';
@@ -2400,6 +2487,96 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h) }))
           .sort((a, b) => b.v - a.v)[0];
         if (next) { byRole.Gold = next.h; roleRationale.Gold = 'Ixia needs a setter'; }
+      }
+
+      const fiveNow = () => ALL_ROLES.map(r => byRole[r]).filter(Boolean);
+      // Build around the best tested duo still possible. A half-locked duo gets its partner first.
+      if (side === mySide && poolOn) {
+        const options = activeDuos().map(names => {
+          const pair = {};
+          for (const name of names) {
+            const lane = LANE_OF[name];
+            const locked = lockedAssign[lane];
+            const h = locked ? (locked.name === name ? byRole[lane] : null) : candidatesFor(side, lane, used).find(x => x.name === name);
+            if (!h) return null;
+            pair[lane] = h;
+          }
+          const team = ALL_ROLES.map(r => pair[r] || (names.includes(byRole[r]?.name) ? null : byRole[r])).filter(Boolean);
+          const halfLocked = Object.keys(pair).some(l => lockedAssign[l]);
+          // Starting a pair they can break is a risk.
+          const exposed = halfLocked ? 0 : Math.min(...names.map(n => predictEnemy(side).byName.get(n)?.p || 0));
+          return { pair, v: (halfLocked ? 1000 : 0) - exposed * 40 + (hasTank(team) ? 0 : -6) + evaluateTeamOdds(team, enemies).objectiveScore + Object.values(pair).reduce((t, h) => t + edgeOf(h), 0) };
+        }).filter(Boolean).sort((a, b) => b.v - a.v);
+        if (options[0]) for (const [lane, h] of Object.entries(options[0].pair)) {
+          // Don't leave the same hero sitting in a second lane.
+          ALL_ROLES.forEach(r => { if (r !== lane && byRole[r]?.name === h.name && !lockedAssign[r]) delete byRole[r]; });
+          byRole[lane] = h; roleRationale[lane] = 'Tested duo';
+        }
+        // Fill any lane the move left empty.
+        for (const lane of ALL_ROLES) {
+          if (byRole[lane] || lockedAssign[lane]) continue;
+          const next = candidatesFor(side, lane, used)
+            .filter(h => !['Freya', 'Yi Sun-shin', 'Ixia'].includes(h.name) && !fiveNow().some(x => x.name === h.name))
+            .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+          if (next) byRole[lane] = next;
+        }
+      }
+
+      // With a duo planned, EXP is simply whoever helps this five the most.
+      if (side === mySide && !lockedAssign.EXP && duoIn(fiveNow())) {
+        const others = fiveNow().filter(h => h.name !== byRole.EXP?.name);
+        const foe = assignRolesBestEffort(enemies).EXP;
+        const edge = h => foe ? counterWeight(h, foe) - counterWeight(foe, h) : 0;
+        const best = candidatesFor(side, 'EXP', used)
+          .filter(h => !others.some(o => o.name === h.name))
+          .map(h => ({ h, edge: edge(h), v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h)
+            + frameworkScore(h, others, enemies).total * 0.12 + (hasTank([...others, h]) ? 0 : -6) }))
+          .sort((a, b) => b.edge - a.edge || b.v - a.v)[0];
+        if (best) { byRole.EXP = best.h; roleRationale.EXP = best.edge > 0 ? `Counters their ${foe.name}` : foe ? `No clear counter to their ${foe.name}` : 'Their EXP laner is not shown yet'; }
+      }
+
+      if (side === mySide && poolOn && duoIn(fiveNow())) {
+        // A duo with Diggie or Estes has no tank, so another lane supplies one (Yu Zhong keeps EXP).
+        if (!hasTank(fiveNow())) {
+          for (const lane of ['Jungle', 'EXP', 'Mid', 'Roam']) {
+            if (duoIn(fiveNow())?.includes(byRole[lane]?.name)) continue;
+            if (lockedAssign[lane] || (byRole[lane]?.name === 'Yu Zhong' && !duoOpen()) || GOD_PICKS.includes(byRole[lane]?.name)) continue;
+            const free = new Set(used); if (!getUsed().has('Fredrinn')) free.delete('Fredrinn');
+            const tank = candidatesFor(side, lane, free).filter(h => FRONTLINE.has(h.name) && !fiveNow().some(x => x.name === h.name))
+              .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+            if (tank) { byRole[lane] = tank; roleRationale[lane] = 'Tank for the duo'; break; }
+          }
+        }
+      }
+
+      if (side === mySide && !lockedAssign.Mid) {
+        const order = wantsValir(enemies) ? ['Valir', 'Xavier'] : ['Xavier', 'Valir'];
+        const mids = candidatesFor(side, 'Mid', used);
+        const pick = order.map(n => mids.find(h => h.name === n)).find(Boolean);
+        if (pick) { byRole.Mid = pick; roleRationale.Mid = pick.name === 'Valir' ? 'Pushes off their close-range control' : 'First-choice mid'; }
+      }
+
+      // Signature five. A hero who is banned or taken leaves that lane to the best replacement.
+      if (side === mySide && poolOn && !chosenPair()) {
+        for (const [lane, name] of Object.entries(SIGNATURE)) {
+          if (lockedAssign[lane] || (lane === 'Mid' && wantsValir(enemies))) continue;
+          const h = candidatesFor(side, lane, used).find(x => x.name === name);
+          if (!h || (name === 'Yu Zhong' && enemies.filter(e => counterWeight(e, h) > 0).length >= 2)) continue;
+          const other = ALL_ROLES.find(r => r !== lane && byRole[r]?.name === name);
+          if (other) {
+            if (lockedAssign[other]) continue;
+            // Swap the displaced hero out of the lane the signature hero leaves.
+            delete byRole[other];
+          }
+          byRole[lane] = h; roleRationale[lane] = 'Signature';
+        }
+        for (const lane of ALL_ROLES) {
+          if (byRole[lane] || lockedAssign[lane]) continue;
+          const next = candidatesFor(side, lane, used)
+            .filter(h => !['Freya', 'Yi Sun-shin', 'Ixia', 'Fredrinn', 'Rafaela'].includes(h.name) && !ALL_ROLES.some(r => byRole[r]?.name === h.name))
+            .sort((a, b) => edgeOf(b) - edgeOf(a))[0];
+          if (next) byRole[lane] = next;
+        }
       }
 
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
@@ -2514,7 +2691,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // God picks: with first pick we keep one (Kalea, so Yu Zhong keeps EXP) and ban the other. Picking second, we ban them.
       const weOpen = sequence().find(x => x.type === 'pick')?.side === mySide;
       const reserve = weOpen ? [...GOD_PICKS].find(n => !used.has(n)) : null;
-      if (isBanStep && side === mySide) candidates = candidates.filter(h => GOD_PICKS.includes(h.name) ? h.name !== reserve : !activeGoal.names.has(h.name));
+      if (isBanStep && side === mySide) candidates = candidates.filter(h => chosenPair()?.includes(h.name) ? false : GOD_PICKS.includes(h.name) ? h.name !== reserve : !activeGoal.names.has(h.name) && !(poolOn && activeDuos().flat().includes(h.name)));
       // Never suggest banning our players' own comfort heroes.
       if (isBanStep && side === mySide && poolOn) candidates = candidates.filter(h => !PLAYER_ORDER[h.name]);
       // No point banning a hero whose lanes the enemy has already filled.
@@ -2541,6 +2718,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         && (allies.some(x => CLEAR_ROAM.has(x.name)) || openLanesFor(allies).includes('Roam'))))
         candidates = candidates.filter(h => h.name !== 'Rafaela');
 
+      if (side === mySide && !isBanStep) candidates = dropBlockedDashers(candidates);
       if (side === mySide && !isBanStep && !hasSetter(allies)) candidates = candidates.filter(h => h.name !== 'Ixia');
       if (side === mySide && !isBanStep && !fredAllowed(allies, enemies)) candidates = candidates.filter(h => h.name !== 'Fredrinn');
 
@@ -2549,7 +2727,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         else {
           const freyaLocked = allies.some(a => a.name === 'Freya');
           if (!freyaLocked || allies.some(a => a.sec === 'Marksman')) candidates = candidates.filter(h => h.name !== 'Yi Sun-shin');
-          if (!openLanesFor(allies).includes('EXP')) candidates = candidates.filter(h => h.name !== 'Freya');
+          if (!openLanesFor(allies).includes('EXP') && !chosenPair()?.includes('Freya')) candidates = candidates.filter(h => h.name !== 'Freya');
         }
       }
 
@@ -2628,6 +2806,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const category = (engager || chips.some(c => c.cls === 'n')) ? 'Composition ban' : cBanTotal >= 16 ? 'Counter ban' : dHits.length ? 'Synergy ban' : 'Meta ban';
           if (category === 'Meta ban' && !cBanTotal && !(h.br >= 0.3) && !(guess && guess.rank < 5)) score -= 20;
 
+          if (DASH_BLOCKERS.includes(h.name) && ALL_ROLES.filter(r => currentBestComp?.byRole[r] && relies_on_dash(currentBestComp.byRole[r])).length >= 2) score += 80;
           if (m8(h)) score += 45 * m8(h) + (GOD_PICKS.includes(h.name) ? 100 : 0);
 
           const metaTxt = [h.tier ? `${h.tier} tier` : null, h.wr != null ? `${(h.wr*100).toFixed(1)}% WR` : null, h.br != null ? `${(h.br*100).toFixed(0)}% BR` : null].filter(Boolean).join(' • ');
@@ -2974,7 +3153,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           }
           return `<div class="dx-row ${side} empty">${avatar(null)}<span class="dx-who"><small>${lane}</small></span></div>`;
         }).join('');
-        document.getElementById(id).innerHTML = `<div class="dx-team ${side}">${mine ? 'Your team <button class="dx-other" onclick="otherComp()" title="Show another comp around Yu Zhong">Other</button>' : 'Enemy'}</div>${rows}`;
+        document.getElementById(id).innerHTML = `<div class="dx-team ${side}">${mine ? 'Your team <button class="dx-other" onclick="otherComp()" title="Show another comp around Yu Zhong">Other</button>' : 'Enemy'}</div>${mine ? planSelectHtml() : ''}${rows}`;
       });
     }
 
@@ -3037,7 +3216,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const beats = enemies.filter(e => counterWeight(first.hero, e) > 0);
       const nuance = evaluateCompCounters(first.hero, enemies, picksOf(mySide)).hits[0];
       const why = first.deny && [first.deny.counters.length ? `it counters your ${first.deny.counters.slice(0, 2).join(', ')}` : '', first.deny.pairs.length ? `it pairs with their ${first.deny.pairs[0]}` : ''].filter(Boolean).join(' and ');
-      const reason = plan.ahead?.changed && plan.ahead.chosen.items.includes(first) ? `Looking ahead, this line ends about ${plan.ahead.gain}% better`
+      const duo = duoIn(ALL_ROLES.map(r => currentBestComp.byRole[r]).filter(Boolean));
+      const partner = duo?.includes(first.hero.name) ? duo.find(n => n !== first.hero.name) : null;
+      const reason = duo && first.lane === 'EXP' ? currentBestComp.roleRationale.EXP
+        : partner ? `Tested duo with ${partner}` : plan.ahead?.changed && plan.ahead.chosen.items.includes(first) ? `Looking ahead, this line ends about ${plan.ahead.gain}% better`
         : first.deny ? `Deny: the enemy is likely to take it${why ? `, ${why}` : ''}. ${first.deny.cost > 0 ? `Costs you ${first.deny.cost}% vs ${first.alt.name}` : `No loss vs ${first.alt.name}`}`
         : first.risk >= 0.3 ? 'The enemy is likely to take or ban it'
         : GOD_PICKS.includes(first.hero.name) ? 'M8 god pick: take it while it is open'
