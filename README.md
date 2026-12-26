@@ -1,4 +1,8 @@
-# Kodigo ni Shein v58
+# Kodigo ni Shein v60
+
+- The planned draft defaults to the one that scores best against their Enemy Comfort heroes, marked (Best). A manual choice holds until a new draft or a comfort change.
+
+- Plan **Freya gold + kimmy mid**: Yu Zhong, Fredrinn, Kimmy, Angela, Freya, with backups for EXP and Jungle.
 
 - EXP, Mid or Jungle must include a damage dealer besides Gold (`isDealer`); this overrides plan priority.
 
@@ -103,7 +107,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v58-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v60-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v58**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v60**).

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v58</title>
+  <title>Kodigo ni Shein v60</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v58</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v60</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -692,7 +692,12 @@
       freya: { label: 'Freya gold + YSS', pair: ['Freya', 'Yi Sun-shin'] },
       kimmy: { label: 'Kimmy + Estes', pair: ['Kimmy', 'Estes'] },
       karrie: { label: 'Karrie + Kalea', pair: ['Karrie', 'Kalea'] },
-      ixia: { label: 'Ixia + Diggie', pair: ['Ixia', 'Diggie'] }
+      ixia: { label: 'Ixia + Diggie', pair: ['Ixia', 'Diggie'] },
+      // lanes: heroes per lane in order of preference; the first one still open is used.
+      freyakimmy: { label: 'Freya gold + kimmy mid', lanes: {
+        EXP: ['Yu Zhong', 'Paquito', 'Phoveus', 'Lapu-Lapu', 'Sora', 'Terizla'],
+        Jungle: ['Fredrinn', 'Lukas', 'Aulus', 'Barats', 'Baxia', 'Akai'],
+        Mid: ['Kimmy'], Roam: ['Angela'], Gold: ['Freya'] } }
     };
     const LANE_OF = { Karrie: 'Gold', Kalea: 'Roam', Ixia: 'Gold', Diggie: 'Roam', Kimmy: 'Gold', Estes: 'Roam', Freya: 'Gold', 'Yi Sun-shin': 'Jungle' };
     const SIGNATURE = { EXP: 'Yu Zhong' };
@@ -707,8 +712,46 @@
     // In the duo plans Yu Zhong loses his priority to these three, even if the pair gets broken.
     const duoPlan = () => Boolean(PLANS[planPick].pair);
     const DUO_PLAN_PRIORITY = ['Carmilla', 'Xavier'];
-    const planPriority = name => duoPlan() && (DUO_PLAN_PRIORITY.includes(name) || Boolean(chosenPair()?.includes(name)));
+    const planLanes = () => PLANS[planPick].lanes || null;
+    const planPriority = name => Object.values(planLanes() || {}).some(list => list[0] === name) || (duoPlan() && (DUO_PLAN_PRIORITY.includes(name) || Boolean(chosenPair()?.includes(name))));
+    // AUTO PLAN: the plan whose draft scores best against their Enemy Comfort heroes is the default.
+    const MANUAL_KEY = 'mlbb_plan_manual_v1';
+    let planManual = false;
+    try { planManual = localStorage.getItem(MANUAL_KEY) === '1'; } catch {}
+    let bestPlanKey = null, bestPlanSig = '';
+    function setManual(on) { planManual = on; try { localStorage.setItem(MANUAL_KEY, on ? '1' : '0'); } catch {} }
+    function findBestPlan() {
+      if (!enemyMains().length) return null;
+      const sig = JSON.stringify([enemyComfort, state, mySide, poolOn, mode]);
+      if (sig === bestPlanSig) return bestPlanKey;
+      const keep = planPick;
+      let best = null, top = -Infinity;
+      try {
+        for (const key of Object.keys(PLANS)) {
+          planPick = key;
+          const pair = PLANS[key].pair, lanes = PLANS[key].lanes;
+          if (pair && !stillPossible(pair)) continue;
+          const used = new Set(blockedNow());
+          // A lane plan needs its Mid, Roam and Gold heroes still open.
+          if (lanes && ['Mid', 'Roam', 'Gold'].some(l => used.has(lanes[l][0]) && !state[mySide + 'Picks'].includes(lanes[l][0]))) continue;
+          const comp = computeGoalComp(mySide, used, null, { vsEnemy: true });
+          const theirs = expectedEnemy(state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(Boolean).map(getHero).filter(Boolean), getUsed());
+          const v = evaluateTeamOdds(ALL_ROLES.map(r => comp.byRole[r]).filter(Boolean), theirs).objectiveScore;
+          if (v > top) { top = v; best = key; }
+        }
+      } finally { planPick = keep; }
+      bestPlanSig = sig; bestPlanKey = best;
+      return best;
+    }
+    // Switches only before our first pick, so the plan never changes mid-draft.
+    function applyBestPlan() {
+      const best = findBestPlan();
+      if (planManual || state[mySide + 'Picks'].some(Boolean)) return;
+      planPick = best || 'signature';
+      try { localStorage.setItem(PLAN_KEY, planPick); } catch {}
+    }
     function setPlan(key) {
+      setManual(true);
       planPick = PLANS[key] ? key : 'signature';
       try { localStorage.setItem(PLAN_KEY, planPick); } catch {}
       prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = [];
@@ -717,7 +760,7 @@
     function planSelectHtml() {
       const d = PLANS[planPick].pair;
       const broken = d && state && !stillPossible(d) ? `<div style="font-size:11px;color:#fda4af;">${escHtml(d.filter(n => getUsed().has(n) && !state[mySide + 'Picks'].includes(n)).join(', '))} gone: Carmilla and Xavier stay priority</div>` : '';
-      return `<select class="dx-plan" aria-label="Planned draft" onchange="setPlan(this.value)">${Object.entries(PLANS).map(([k, v]) => `<option value="${k}"${k === planPick ? ' selected' : ''}>${v.label}</option>`).join('')}</select>${broken}`;
+      return `<select class="dx-plan" aria-label="Planned draft" onchange="setPlan(this.value)">${Object.entries(PLANS).map(([k, v]) => `<option value="${k}"${k === planPick ? ' selected' : ''}>${v.label}${k === bestPlanKey ? ' (Best)' : ''}</option>`).join('')}</select>${broken}`;
     }
     // A tested duo is still possible when neither hero is banned or taken by the enemy.
     // While one is, Yu Zhong gets no priority: EXP goes to whoever helps the five most.
@@ -915,6 +958,7 @@
       currentGoalComp = null;
       currentBestComp = null;
       goalLockMode = 'auto';
+      setManual(false);
       render();
     }
     function setMySide(side) {
@@ -1040,6 +1084,20 @@
     }
 
     function assignRolesBestEffort(heroes) {
+      // A lane plan seats our own named picks in its lanes (Kimmy mid, not gold).
+      const lanes = planLanes();
+      if (lanes && heroes.length && heroes.every(h => state[mySide + 'Picks'].includes(h.name))) {
+        const out = {}, rest = [];
+        for (const h of heroes) {
+          const lane = Object.keys(lanes).find(l => !out[l] && lanes[l].includes(h.name));
+          if (lane) out[lane] = h; else rest.push(h);
+        }
+        for (const h of rest) {
+          const open = (h.viableRoles || [h.role]).find(r => !out[r]) || ALL_ROLES.find(r => !out[r]);
+          if (open) out[open] = h;
+        }
+        return out;
+      }
       const exact = findRoleAssignment(heroes);
       if (exact) return exact;
       const out = {};
@@ -1796,10 +1854,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (!name) return;
       const rest = (enemyComfort[lane] || []).filter(n => n !== name);
       enemyComfort[lane] = add ? [...rest, name] : rest;
+      setManual(false);
       try { localStorage.setItem(ENEMY_KEY, JSON.stringify(enemyComfort)); } catch {}
       render();
     }
-    function clearEnemy() { enemyComfort = {}; try { localStorage.removeItem(ENEMY_KEY); } catch {} render(); }
+    function clearEnemy() { setManual(false); enemyComfort = {}; try { localStorage.removeItem(ENEMY_KEY); } catch {} render(); }
     // Their picks so far, plus their first open comfort hero for each lane still empty.
     function expectedEnemy(picks, used) {
       const out = [...picks], filled = assignRolesBestEffort(picks);
@@ -2264,7 +2323,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (side === mySide && options.vsEnemy) enemies = expectedEnemy(enemies, used);
       const lockedNames = new Set(lockedAllies.map(h => h.name));
       const lockedAssign = assignRolesBestEffort(lockedAllies);
-      if (side === mySide && !fredAllowed(lockedAllies, enemies)) used = new Set([...used, 'Fredrinn']);
+      if (side === mySide && !planLanes() && !fredAllowed(lockedAllies, enemies)) used = new Set([...used, 'Fredrinn']);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
       // options.vsEnemy: the final comp. Once the enemy shows a pick, nothing is forced or frozen; matchup odds decide.
       const counterMode = Boolean(options.vsEnemy) && enemies.length > 0;
@@ -2744,6 +2803,25 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
             .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, lane) }))
             .sort((a, b) => b.v - a.v)[0];
           if (top) { byRole[lane] = top.h; roleRationale[lane] = 'Second damage dealer, so it is not all on Gold'; break; }
+        }
+      }
+
+      // Lane plan: put the first open hero from each lane's list in that lane.
+      if (side === mySide && planLanes()) {
+        for (const [lane, names] of Object.entries(planLanes())) {
+          if (lockedAssign[lane]) continue;
+          const name = names.find(n => !used.has(n) && !Object.values(lockedAssign).some(h => h.name === n));
+          const hero = name && HEROES.find(h => h.name === name);
+          if (!hero) continue;
+          ALL_ROLES.forEach(r => { if (r !== lane && byRole[r]?.name === name && !lockedAssign[r]) delete byRole[r]; });
+          byRole[lane] = heroFor(side, hero);
+          roleRationale[lane] = 'Freya gold + kimmy mid plan';
+        }
+        // Refill a lane the move emptied.
+        for (const lane of ALL_ROLES) {
+          if (byRole[lane]) continue;
+          const h = candidatesFor(side, lane, used).find(x => !ALL_ROLES.some(r => byRole[r]?.name === x.name));
+          if (h) byRole[lane] = h;
         }
       }
 
@@ -3482,6 +3560,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const used = getUsed();
       predictionCache.clear();
       planCache = undefined;
+      applyBestPlan();
       // ALWAYS compute & update MY team's Goal Comp (never flips to enemy side!)
       currentGoalComp = computeGoalComp(mySide, used, prevGoalBySide[mySide], { forceAuto });
       prevGoalBySide[mySide] = currentGoalComp;
