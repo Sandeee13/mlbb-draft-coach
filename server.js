@@ -931,7 +931,7 @@ app.post('/api/team', express.json({ limit: '20kb' }), async (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`Kodigo ni Shein v57 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
+  console.log(`Kodigo ni Shein v58 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
   // Auto-refresh: at startup and then periodically, whenever the cache is older than CACHE_TTL_MS.
   const refreshIfStale = () => { if (isStale()) requestMetaSync(); };
   refreshIfStale();

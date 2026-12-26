@@ -1,4 +1,6 @@
-# Kodigo ni Shein v57
+# Kodigo ni Shein v58
+
+- EXP, Mid or Jungle must include a damage dealer besides Gold (`isDealer`); this overrides plan priority.
 
 > The Coach and Analytics tabs have been removed; notes below that mention them are history. Comfort ratings are per lane.
 
@@ -101,7 +103,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v57-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v58-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v57**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v58**).

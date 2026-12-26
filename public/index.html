@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v57</title>
+  <title>Kodigo ni Shein v58</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v57</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v58</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -680,6 +680,12 @@
     const BAN_BOOST = { Hirara: 159, Marcel: 76, Lukas: 155, Belerick: 70 };
     const COMFORT_BAN_BOOST = 40;   // their Enemy Comfort heroes
     const m8 = h => M8_CONTEST[h.name] || 0;
+    // A hero who can threaten on their own, not just tank, heal or control.
+    const isDealer = h => Boolean(h) && (h.name === 'Yu Zhong' || (h.burst >= 7 && h.tank <= 7 && h.sec !== 'Tank' && h.sec !== 'Support'));
+    const noSecondDealer = () => {
+      const mine = state[mySide + 'Picks'].filter(Boolean).map(n => HEROES.find(h => h.name === n));
+      return mine.length >= 3 && !mine.some(h => h && h.role !== 'Gold' && isDealer(h));
+    };
     // --- PLANNED DRAFTS (drop-down in our team panel) ---
     const PLANS = {
       signature: { label: 'Yu Zhong core (others adapt)' },
@@ -2726,6 +2732,21 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (top) { byRole.Mid = top.h; roleRationale.Mid = top.fit.why.join('. ') || 'Best-scoring mid for this draft'; }
       }
 
+      // Second damage dealer: EXP, Mid or Jungle must hold one besides Gold. Overrides plan priority.
+      if (side === mySide && !['EXP', 'Mid', 'Jungle'].some(r => isDealer(byRole[r]))) {
+        const team = () => ALL_ROLES.map(r => byRole[r]).filter(Boolean);
+        for (const lane of ['EXP', 'Mid', 'Jungle']) {
+          if (lockedAssign[lane] || chosenPair()?.includes(byRole[lane]?.name)) continue;
+          const others = team().filter(h => h !== byRole[lane]);
+          const needTank = hasTank(team()) && !hasTank(others);
+          const top = candidatesFor(side, lane, used)
+            .filter(h => isDealer(h) && !others.some(o => o.name === h.name) && (!needTank || hasTank([h])))
+            .map(h => ({ h, v: evaluateTeamOdds([...others, h], enemies).objectiveScore + edgeOf(h, lane) }))
+            .sort((a, b) => b.v - a.v)[0];
+          if (top) { byRole[lane] = top.h; roleRationale[lane] = 'Second damage dealer, so it is not all on Gold'; break; }
+        }
+      }
+
       const finalTeam = ALL_ROLES.map(r => byRole[r]).filter(Boolean);
       const oddsInfo = evaluateTeamOdds(finalTeam, enemies);
       const idInfo = computeCompIdentity(finalTeam);
@@ -3388,7 +3409,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         : nuance ? nuance.short
         : `Best ${first.lane} for this comp`;
       const myLane = lanes.find(m => m.lane === first.lane && m.verdict === 'lose');
-      const warn = myLane ? `${first.lane}: loses to ${names(myLane.foes)}`
+      const warn = noSecondDealer() ? 'No second damage dealer yet: take one'
+        : myLane ? `${first.lane}: loses to ${names(myLane.foes)}`
         : first.open.length ? `They can still answer with ${names(first.open.slice(0, 2))}`
         : (laneWarn || flexWarn);
       const head = `Take ${take.map(x => escHtml(x.hero.name)).join(' + ')}`;
