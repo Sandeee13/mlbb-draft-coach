@@ -1,14 +1,18 @@
-# Kodigo ni Shein v55
+# Kodigo ni Shein v60
+
+- M8 Wild Card drafts are listed in `M8_GAMES`; heroes picked often there get more pick and ban priority. Pick order counts too: the winner’s replies (`M8_REPLIES`) get a small nudge; set each game’s winner in `M8_WINNERS`.
+
+- Team shape: warns about a thin front line, or two easy-to-dive heroes (`LOW_ESCAPE`) into dive.
 
 > The Coach and Analytics tabs have been removed; notes below that mention them are history. Comfort ratings are per lane.
 
-- First bans are always Hirara, Marcel, then Lukas (`FIRST_BANS`).
+- Ban order is score-based; `BAN_BOOST` lifts Hirara, Marcel, Lukas and Belerick. `PICK_NUDGE` favours Carmilla.
 
 - Enemy Comfort tab: their comfort heroes per lane (saved per phone) shape the draft, predictions and bans.
 
 - Sides are shown as First pick and Second pick.
 
-- Signature plan is fixed: Yu Zhong, Aulus, Dori, Beatrix, Belerick. Tested pairs apply only when chosen from the drop-down.
+- Only Yu Zhong is fixed in the default plan; the other four lanes adapt to the draft.
 
 - Planned draft drop-down in the team panel: Signature, Freya gold + YSS, Kimmy + Estes, Karrie + Kalea, Ixia + Diggie.
 - Meta picks first; a pair is taken together when possible and not opened while the other half is exposed.
@@ -86,7 +90,7 @@ Key upgrades from v20:
 Bans alternate one at a time with no duplicates: 1st pick opens the first ban phase, 2nd pick opens the second.
 
 ## Duo plans
-With a duo plan chosen, Belerick, Carmilla and Xavier are prioritized and Yu Zhong gets no priority, even if the duo gets broken. The Signature plan is unchanged.
+With a duo plan chosen, Carmilla and Xavier are prioritized and Yu Zhong gets no priority, even if the duo gets broken. The Signature plan is unchanged.
 
 ## Custom Draft mode
 Same order as Tournament (3 bans each, 6 picks, 2 bans each, 4 picks), but the two teams ban at the same time and may ban the same hero.
@@ -101,7 +105,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v55-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v60-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v55**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v60**).
