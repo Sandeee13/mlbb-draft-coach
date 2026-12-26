@@ -423,8 +423,6 @@
       #heroGrid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 10px 4px; }
       .dx-hero .dx-face { width: 54px; height: 54px; }
     }
-    #ourTeam .dx-team { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
-    .dx-other { padding: 3px 8px; font-size: 11.5px; min-height: 28px; border-color: var(--gold); color: var(--gold); }
     .dx-plan { width: 100%; min-height: 30px; font-size: 11.5px; padding: 3px 4px; margin-bottom: 4px; }
     /* Ban vs pick: one colour per action. Solid banner = your turn, outlined = enemy turn. */
     #tab-draft { --act: var(--green); --act-soft: rgba(52, 211, 153, 0.13); }
@@ -453,6 +451,32 @@
     .dx-order button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #07101f; font-weight: 800; }
     .dx-order button[aria-pressed="true"]::before { content: "✓ "; }
     @media (max-height: 520px) { .dx-order { flex-basis: auto; } }
+    /* Both team columns use the same six rows, so the hero boxes line up across. */
+    .dx-side { display: grid; grid-template-rows: 18px repeat(5, minmax(50px, 1fr)); }
+    .dx-team { line-height: 18px; white-space: nowrap; }
+    .dx-row { min-height: 0; overflow: hidden; }
+    #planMount { flex-basis: 100%; min-width: 0; }
+    #planMount .dx-plan { margin: 0; }
+    @media (max-width: 599px) {
+      .dx-side .dx-face { width: 24px; height: 24px; font-size: 10px; }
+      .dx-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    }
+    @media (max-height: 520px) {
+      .dx-side { grid-template-rows: repeat(5, minmax(32px, 1fr)); }
+      #planMount { flex-basis: 170px; }
+    }
+    /* Short phones: trim the extras so the hero grid stays tappable. */
+    @media (max-width: 599px) and (min-height: 521px) and (max-height: 720px) {
+      body.drafting .brand small { display: none; }
+      .dx-side { grid-template-rows: 18px repeat(5, minmax(36px, 1fr)); }
+      .dx-side .dx-row:not(.empty) .dx-face { display: none; }
+      .dx-side .dx-row.empty .dx-face { width: 16px; height: 16px; }
+      #classTabs { flex-wrap: nowrap; }
+      #heroGrid .dx-hero .dx-face { width: 38px; height: 38px; font-size: 12px; }
+      #callBar { max-height: 112px; overflow-y: auto; }
+      #phaseBar { padding: 3px 8px; }
+      #turnIcon, #turnTitle { font-size: 19px; }
+    }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -493,10 +517,10 @@
         <div class="dx-center">
           <div class="dx-tools">
             <div class="dx-order" role="group" aria-label="Are we first or second pick?">
-              <button data-side="blue" onclick="setMySide('blue')">We’re 1st</button>
-              <button data-side="red" onclick="setMySide('red')">We’re 2nd</button>
+              <button data-side="blue" onclick="setMySide('blue')">1st pick</button>
+              <button data-side="red" onclick="setMySide('red')">2nd pick</button>
             </div>
-            <button id="poolBtn" onclick="togglePool()"></button>
+            <div id="planMount"></div>
             <button id="undoBtn" onclick="undoDraft()">Undo</button>
           </div>
         </div>
@@ -657,7 +681,6 @@
     function setPlan(key) {
       planPick = PLANS[key] ? key : 'signature';
       try { localStorage.setItem(PLAN_KEY, planPick); } catch {}
-      altAvoid.clear(); altPresses = 0;
       prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = [];
       render();
     }
@@ -756,7 +779,6 @@
       }
       return open.filter(h => (h.viableRoles || [h.role]).includes(lane));
     }
-    function togglePool() { poolOn = !poolOn; prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = []; render(); }
 
     // --- SAVED DRAFT & UNDO ---
     const DRAFT_KEY = 'mlbb_draft_v1';
@@ -766,9 +788,8 @@
       if (undoStack.length > 50) undoStack.shift();
     }
     function saveDraft() {
-      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, state, mySide, pinnedCompId, poolOn, undoStack })); } catch {}
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, state, mySide, pinnedCompId, undoStack })); } catch {}
       document.getElementById('undoBtn').disabled = !undoStack.length;
-      document.getElementById('poolBtn').textContent = `Pool: ${poolOn ? 'On' : 'Off'}`;
       document.getElementById('modeSelect').value = mode;
       showMySide();
     }
@@ -787,7 +808,6 @@
         if (!useDraft(d)) return;
         mySide = d.mySide === 'red' ? 'red' : 'blue';
         pinnedCompId = d.pinnedCompId || null;
-        poolOn = d.poolOn !== false;
         undoStack = Array.isArray(d.undoStack) ? d.undoStack : [];
       } catch {}
     }
@@ -854,7 +874,6 @@
       clearDraft();
     }
     function clearDraft() {
-      altAvoid.clear(); altPresses = 0;
       state = emptyState();
       prevGoalBySide = { blue: null, red: null };
       goalDiffLog = [];
@@ -2094,25 +2113,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         || (!hasTank(allies) && allies.length > 0 && !openLanesFor(allies).includes('Roam'));
     }
 
-    // --- "OTHER" BUTTON: a different comp around Yu Zhong ---
-    const altAvoid = new Set();
-    let altPresses = 0;
-    function otherComp() {
-      const cur = currentBestComp || currentGoalComp;
-      if (!cur) return;
-      const reset = () => { altAvoid.clear(); altPresses = 0; };
-      const replan = () => { prevGoalBySide = { blue: null, red: null }; prevBestBySide = { blue: null, red: null }; goalDiffLog = []; goalLockMode = 'auto'; render(); };
-      if (++altPresses > 3) reset();
-      else ALL_ROLES.forEach(r => { const h = cur.byRole[r]; if (h && (h.name !== 'Yu Zhong' || duoOpen()) && !cur.lockedNames.has(h.name)) altAvoid.add(h.name); });
-      replan();
-      // Ran out of legal options: go back to the first comp.
-      const next = currentBestComp || currentGoalComp;
-      const team = next ? ALL_ROLES.map(r => next.byRole[r]).filter(Boolean) : [];
-      if (altPresses && (team.length < 5 || !hasTank(team))) { reset(); replan(); }
-    }
-
     function computeGoalComp(side, used, prevGoal, options = {}) {
-      if (side === mySide && altAvoid.size) used = new Set([...used, ...altAvoid]);
       const opp = side === 'blue' ? 'red' : 'blue';
       const lockedAllies = state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x));
       const enemies = state[opp + 'Picks'].filter(Boolean).map(getHero).filter(Boolean);
@@ -3148,7 +3149,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           }
           return `<div class="dx-row ${side} empty ${step?.type === 'pick' && step.side === side && lane === ALL_ROLES.find(r => !seats[r]) ? 'turn' : ''}">${avatar(null)}<span class="dx-who"><small>${lane}</small></span></div>`;
         }).join('');
-        document.getElementById(id).innerHTML = `<div class="dx-team ${side}">${mine ? 'Your team <button class="dx-other" onclick="otherComp()" title="Show another comp around Yu Zhong">Other</button>' : 'Enemy'}</div>${mine ? planSelectHtml() : ''}${rows}`;
+        document.getElementById(id).innerHTML = `<div class="dx-team ${side}">${mine ? 'Your team' : 'Enemy'}</div>${rows}`;
+        if (mine) document.getElementById('planMount').innerHTML = planSelectHtml();
       });
     }
 
