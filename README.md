@@ -1,4 +1,4 @@
-# Kodigo ni Shein v64
+# Kodigo ni Shein v65
 
 - Xavier is the top ban when we are not taking him and their Mid is open: in ban phase two, or at any time with Yu Zhong + Zetian planned.
 
@@ -93,7 +93,7 @@ Key upgrades from v20:
 - **Version Label Fix:** Fixed stale `v19` strings in `<title>`, top navbar badge, and `server.js` startup log so the deployed app clearly displays **`v21`**. Preserves `localStorage` live stats key (`mlbb_draft_coach_last_meta_v1`).
 
 ## Tournament bans
-Tournament is the default mode. A hero can be banned only once.
+Tournament is the default mode. A hero can be banned only once. In Ranked, both teams can ban the same hero.
 Bans alternate one at a time with no duplicates: 1st pick opens the first ban phase, 2nd pick opens the second.
 
 ## Duo plans
@@ -109,7 +109,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v64-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v65-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v64**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v65**).

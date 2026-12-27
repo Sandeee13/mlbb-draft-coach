@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v64</title>
+  <title>Kodigo ni Shein v65</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v64</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v65</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -978,7 +978,12 @@
     }
     // Heroes that can't be chosen for the current turn.
     function blockedNow() {
-      return getUsed();
+      const step = getStep();
+      if (mode !== 'ranked' || step?.type !== 'ban') return getUsed();
+      // Ranked bans are simultaneous: the other team's bans from this phase don't block ours.
+      const other = otherSide(step.side), firstPhase = step.idx < 3;
+      const bans = side => state[side + 'Bans'].filter((n, i) => n && !(side === other && (i < 3) === firstPhase));
+      return new Set([...bans('blue'), ...bans('red'), ...state.bluePicks, ...state.redPicks].filter(Boolean));
     }
     // Tournament bans alternate one at a time, as listed. In the other modes each team enters
     // all of a phase's bans at once, yours first.
@@ -3400,7 +3405,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const ours = step?.side === mySide;
       const title = !step ? 'Draft complete' : (ours ? `You ${phase}` : `Enemy ${phase}s`);
       const left = phase !== 'ban' ? '' : mode === 'mpl' ? ` • ban ${step.idx + 1} of 5` : ` • ${bansLeft()} left`;
-      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left;
+      const hint = !step ? '' : (ours ? `Tap the hero you ${phase}` : `Tap the hero they ${phase}`) + left + (mode === 'ranked' && phase === 'ban' ? ' • same hero as the other team is OK' : '');
       const tab = document.getElementById('tab-draft');
       tab.dataset.phase = phase;
       tab.dataset.turn = !step ? '' : (ours ? 'ours' : 'theirs');
