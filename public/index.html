@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v65</title>
+  <title>Kodigo ni Shein v67</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v65</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v67</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -715,13 +715,17 @@
     let planManual = false;
     try { planManual = localStorage.getItem(MANUAL_KEY) === '1'; } catch {}
     let bestPlanKey = null, bestPlanSig = '';
+    const rankedHeroes = new Set();
     function setManual(on) { planManual = on; try { localStorage.setItem(MANUAL_KEY, on ? '1' : '0'); } catch {} }
     function findBestPlan() {
       if (!enemyMains().length) return null;
-      const sig = JSON.stringify([enemyComfort, state, mySide, poolOn, mode]);
+      // Re-rank only when a hero from one of the ranked lineups is banned or taken, or either side picks.
+      const gone = [...getUsed()].filter(n => rankedHeroes.has(n)).sort();
+      const sig = JSON.stringify([enemyComfort, gone, state.bluePicks, state.redPicks, mySide, poolOn, mode]);
       if (sig === bestPlanSig) return bestPlanKey;
       const keep = planPick;
       let best = null, top = -Infinity;
+      rankedHeroes.clear();
       try {
         for (const key of Object.keys(PLANS)) {
           planPick = key;
@@ -732,15 +736,31 @@
           if (lanes && ['Mid', 'Roam', 'Gold'].some(l => used.has(lanes[l][0]) && !state[mySide + 'Picks'].includes(lanes[l][0]))) continue;
           const comp = computeGoalComp(mySide, used, null, { vsEnemy: true });
           const theirs = expectedEnemy(state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(Boolean).map(getHero).filter(Boolean), getUsed());
-          const v = evaluateTeamOdds(ALL_ROLES.map(r => comp.byRole[r]).filter(Boolean), theirs).objectiveScore;
+          const lineup = ALL_ROLES.map(r => comp.byRole[r]).filter(Boolean);
+          lineup.forEach(h => rankedHeroes.add(h.name));
+          const v = evaluateTeamOdds(lineup, theirs).objectiveScore;
           if (v > top) { top = v; best = key; }
         }
       } finally { planPick = keep; }
-      bestPlanSig = sig; bestPlanKey = best;
+      bestPlanSig = JSON.stringify([enemyComfort, [...getUsed()].filter(n => rankedHeroes.has(n)).sort(), state.bluePicks, state.redPicks, mySide, poolOn, mode]);
+      bestPlanKey = best;
       return best;
     }
     // Switches only before our first pick, so the plan never changes mid-draft.
+    let rankTimer = null, ranking = false;
     function applyBestPlan() {
+      if (!ranking && bestPlanSig && enemyMains().length) {
+        // Show the tap first; re-rank when the taps pause, then redraw only if the answer changed.
+        clearTimeout(rankTimer);
+        rankTimer = setTimeout(() => {
+          const before = [bestPlanKey, planPick].join();
+          planCache = undefined;
+          const best = findBestPlan();
+          const next = planManual || state[mySide + 'Picks'].some(Boolean) ? planPick : best || 'signature';
+          if ([best, next].join() !== before) { ranking = true; try { render(); } finally { ranking = false; } }
+        }, 350);
+        return;
+      }
       const best = findBestPlan();
       if (planManual || state[mySide + 'Picks'].some(Boolean)) return;
       planPick = best || 'signature';
@@ -1317,7 +1337,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const [name, tag, per, why] = row.split('|');
       (KIT_EDGES[name] ||= []).push([tag, +per, why]);
     });
+    const kitHitsMemo = new Map();
     function kitHits(hero, enemies) {
+      const key = `${hero.name}|${enemies.map(a => a.name)}`;
+      let found = kitHitsMemo.get(key);
+      if (found === undefined) kitHitsMemo.set(key, found = kitHitsRaw(hero, enemies));
+      return found;
+    }
+    function kitHitsRaw(hero, enemies) {
       const hits = [];
       for (const [tag, per, why] of KIT_EDGES[hero.name] || []) {
         const names = enemies.filter(e => e.name !== hero.name && KIT_TAGS[tag].has(e.name)).map(e => e.name);
@@ -1399,7 +1426,18 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       return { counts, byTrait };
     }
 
+    // Same hero against the same teams always scores the same, so remember it (a big share of each redraw).
+    const counterMemo = new Map();
     function evaluateCompCounters(hero, enemies, allies = []) {
+      const key = `${hero?.name}|${enemies.map(e => e.name)}|${allies.map(a => a.name)}`;
+      let found = counterMemo.get(key);
+      if (!found) {
+        if (counterMemo.size > 50000) counterMemo.clear();
+        counterMemo.set(key, found = scoreCompCounters(hero, enemies, allies));
+      }
+      return found;
+    }
+    function scoreCompCounters(hero, enemies, allies) {
       if (!hero || !enemies.length) return { score: 0, hits: [], count: 0 };
       const { counts, byTrait } = getEnemyTraitCounts(enemies);
       const tools = hero.cTools || {};
@@ -1541,7 +1579,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     }
 
     // --- UNIFIED 5v5 TEAM ODDS & QUALITY MODEL ---
+    const analyzeTeamShapeMemo = new Map();
     function analyzeTeamShape(team) {
+      const key = `${team.map(a => a.name)}`;
+      let found = analyzeTeamShapeMemo.get(key);
+      if (found === undefined) analyzeTeamShapeMemo.set(key, found = analyzeTeamShapeRaw(team));
+      return found;
+    }
+    function analyzeTeamShapeRaw(team) {
       const n = team.length;
       if (!n) return { tank: 0, cc: 0, mag: 0, phys: 0, primEng: 0, followEng: 0, diseng: 0, hardEng: 0, early: 0, mid: 0, late: 0, tf: 0, po: 0, sp: 0 };
       const sum = fn => team.reduce((s, x) => s + fn(x), 0);
@@ -1583,7 +1628,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     // --- MID CHOICE ---
 
     // Raw strength of one team against another. Both teams go through this same function.
+    const scoreSideMemo = new Map();
     function scoreSide(team, opp) {
+      const key = `${team.map(a => a.name)}|${opp.map(a => a.name)}`;
+      let found = scoreSideMemo.get(key);
+      if (found === undefined) scoreSideMemo.set(key, found = scoreSideRaw(team, opp));
+      return found;
+    }
+    function scoreSideRaw(team, opp) {
       let direct = 0, nuance = 0, synergy = 0, meta = 0;
       for (const a of team) {
         if (a.wr != null) meta += (a.wr - 0.5) * 40;
@@ -1631,7 +1683,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     }
 
     // Odds come only from the difference between the two sides, so A vs B and B vs A add up to 100.
+    const oddsMemo = new Map();   // cleared on every redraw
     function evaluateTeamOdds(allies, enemies) {
+      const key = `${allies.map(a => a.name)}|${enemies.map(e => e.name)}`;
+      let found = oddsMemo.get(key);
+      if (!found) oddsMemo.set(key, found = scoreTeamOdds(allies, enemies));
+      return found;
+    }
+    function scoreTeamOdds(allies, enemies) {
       const us = scoreSide(allies, enemies);
       const them = scoreSide(enemies, allies);
       const edge = (key, cap) => Math.max(-cap, Math.min(cap, us[key] - them[key]));
@@ -1815,6 +1874,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const picksOf = side => state[side + 'Picks'].filter(Boolean).map(getHero).filter(Boolean).map(x => heroFor(side, x));
     const predictionCache = new Map();
     let planCache;
+    let lastBest = null;
 
     // Every lane each picked hero could still be playing, given the rest of that team.
     function possibleLanes(heroes) {
@@ -1890,7 +1950,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       }).join('');
       let plan = '<p class="muted-note">Add their comfort heroes to see the draft against them.</p>';
       if (enemyMains().length) {
-        const comp = computeGoalComp(mySide, new Set(blockedNow()), null, { vsEnemy: true });
+        const wanted = new Set(blockedNow()), key = [...wanted].sort().join();
+        const comp = lastBest && lastBest.key === key ? lastBest.comp : computeGoalComp(mySide, wanted, null, { vsEnemy: true });
         const five = ALL_ROLES.filter(r => comp.byRole[r]).map(r => `<div class="comfort-row"><span>${r}</span><b>${escHtml(comp.byRole[r].name)}</b></div>`).join('');
         plan = `<h2>Best draft against them</h2>${five}<p class="muted-note">Ban targets: ${escHtml([...new Set([...Object.keys(BAN_BOOST), ...enemyMains()])].join(', '))}. Skip any our draft above uses.</p><button class="dx-chip" onclick="clearEnemy()">Clear all</button>`;
       }
@@ -2110,7 +2171,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     const ENGAGERS = 'Tigreal,Atlas,Carmilla,Sora,Khufra,Minotaur,Johnson,Akai,Chou,Jawhead,Franco,Kaja,Badang,Guinevere,Terizla,Gatotkaca,Hylos,Grock,Lolita,Barats,Minsitthar,Silvanna,Ruby,Belerick,Kalea,Marcel,Arlott,Martis,Lapu-Lapu,Edith,Hilda,Aurora,Eudora,Selena,Odette'.split(',');
     const DASHERS = 'Fanny,Ling,Lancelot,Hayabusa,Joy,Nolan,Suyou,Gusion,Benedetta,Arlott,Julian,Wanwan,Harith,Sora,Chou'.split(',');
     // Each kind of fit counts once per team, so stacking the same job earns nothing extra.
+    const teamScoreMemo = new Map();
     function teamScore(team, enemies) {
+      const key = `${team.map(a => a.name)}|${enemies.map(a => a.name)}`;
+      let found = teamScoreMemo.get(key);
+      if (found === undefined) teamScoreMemo.set(key, found = teamScoreRaw(team, enemies));
+      return found;
+    }
+    function teamScoreRaw(team, enemies) {
       let score = 0; const why = [];
       const pair = (x, y, pts, text) => {
         for (const a of team) {
@@ -2344,7 +2412,14 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const edgeOf = (h, lane) => coreEdge(h) + (side === mySide ? (PLAYER_ORDER[h.name] || 0) / 8 + (PICK_NUDGE[h.name] || 0) : 0) + COMFORT_ODDS[comfortOf(side, h, lane)] - exposureOf(h);
 
       // Candidate scoring inside Goal Comp (Meta-First Trifecta: Meta + Counter + Nuance!)
+      const gainMemo = new Map();
       const candidateGain = (h, curTeam, curEnemies, role) => {
+        const key = `${h.name}|${role}|${curTeam.map(a => a.name)}|${curEnemies.map(e => e.name)}`;
+        let found = gainMemo.get(key);
+        if (!found) gainMemo.set(key, found = scoreGain(h, curTeam, curEnemies, role));
+        return found;
+      };
+      const scoreGain = (h, curTeam, curEnemies, role) => {
         const meta = getMetaInfo(h);
         const isReactive = curEnemies.length >= 1;
         let score = meta.totalMeta * (isReactive ? 0.85 : 1.15);
@@ -3592,6 +3667,12 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
     }
 
     function render(forceAuto = false) {
+      oddsMemo.clear();
+      lastBest = null;
+      kitHitsMemo.clear();
+      analyzeTeamShapeMemo.clear();
+      teamScoreMemo.clear();
+      scoreSideMemo.clear();
       const focusKey = document.activeElement?.getAttribute?.('onclick');
       const used = getUsed();
       predictionCache.clear();
@@ -3601,6 +3682,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       currentGoalComp = computeGoalComp(mySide, used, prevGoalBySide[mySide], { forceAuto });
       prevGoalBySide[mySide] = currentGoalComp;
       currentBestComp = computeGoalComp(mySide, used, prevBestBySide[mySide], { vsEnemy: true });
+      lastBest = { key: [...used].sort().join(), comp: currentBestComp };
       prevBestBySide[mySide] = currentBestComp;
 
       planCache = undefined;   // the comps above are final now
