@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v63</title>
+  <title>Kodigo ni Shein v64</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v63</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v64</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -2975,6 +2975,11 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         const usable = candidates.filter(h => getLegalOpenRoleFor(enemies, asEnemy(h)) !== null);
         if (usable.length) candidates = usable;
       }
+      // Ban Xavier first when we aren't taking him: any time the plan is Yu Zhong + Zetian, and always in ban phase two.
+      const banXavier = isBanStep && side === mySide && !getUsed().has('Xavier')
+        && activeGoal?.byRole?.Mid?.name !== 'Xavier' && openLanesFor(enemies).includes('Mid')
+        && ((getStep()?.idx ?? 0) >= 3 || (activeGoal?.byRole?.EXP?.name === 'Yu Zhong' && activeGoal?.byRole?.Mid?.name === 'Zetian'));
+      if (banXavier && !candidates.some(h => h.name === 'Xavier')) candidates = [...candidates, HERO_BY_NAME.Xavier];
       if (!isBanStep && poolOn && side === mySide) {
         const taken = assignRolesBestEffort(allies);
         const ours = new Map();
@@ -3023,6 +3028,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           const threatTargets = [...allies, ...planned];
 
           if (meta.isMeta && h.tier) chips.push({ cls:'m', txt: `${h.tier} Meta` });
+          if (banXavier && h.name === 'Xavier') { score += 500; chips.unshift({ cls:'c', txt: 'We are not taking him: deny their Mid' }); }
 
           let maxCounterLabel = '';
           let cBanTotal = 0;

@@ -1,4 +1,6 @@
-# Kodigo ni Shein v63
+# Kodigo ni Shein v64
+
+- Xavier is the top ban when we are not taking him and their Mid is open: in ban phase two, or at any time with Yu Zhong + Zetian planned.
 
 - EXP rules: Phoveus against 2+ dash heroes; otherwise Esmeralda (with Carmilla or Belerick roam) against Lapu-Lapu when Yu Zhong is gone.
 
@@ -107,7 +109,7 @@ Comfort ratings and the pinned comp are shared by everyone who opens the site. R
 Keep the token private: never commit it to GitHub. Anyone who has the site link can change these settings.
 
 ## Deploy (GitHub + Render)
-1. Unzip `kodigo-ni-shein-v63-deploy.zip`.
+1. Unzip `kodigo-ni-shein-v64-deploy.zip`.
 2. Replace all 6 root items (`package.json`, `server.js`, `Dockerfile`, `.dockerignore`, `README.md`, and `public/`) in your `kodigo-ni-shein` GitHub repository and commit.
 3. Render automatically redeploys using the Docker Web Service config (Region: Singapore, Health Check Path: `/health`).
-4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v63**).
+4. Open the URL and tap **Sync** once to load live stats (confirm top-left shows **v64**).
