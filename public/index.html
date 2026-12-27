@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v67</title>
+  <title>Kodigo ni Shein v69</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v67</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v69</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -693,7 +693,9 @@
       freyakimmy: { label: 'Freya gold + kimmy mid', lanes: {
         EXP: ['Yu Zhong', 'Paquito', 'Phoveus', 'Lapu-Lapu', 'Sora', 'Terizla'],
         Jungle: ['Fredrinn', 'Lukas', 'Aulus', 'Barats', 'Baxia', 'Akai'],
-        Mid: ['Kimmy'], Roam: ['Angela'], Gold: ['Freya'] } }
+        Mid: ['Kimmy'], Roam: ['Angela'], Gold: ['Freya'] } },
+      marcelzetian: { label: 'Marcel + Zetian', lanes: { Roam: ['Marcel'], Mid: ['Zetian'] } },
+      khufraxavier: { label: 'Khufra + Xavier', lanes: { Roam: ['Khufra'], Mid: ['Xavier'] } }
     };
     const LANE_OF = { Karrie: 'Gold', Kalea: 'Roam', Ixia: 'Gold', Diggie: 'Roam', Kimmy: 'Gold', Estes: 'Roam', Freya: 'Gold', 'Yi Sun-shin': 'Jungle' };
     const SIGNATURE = { EXP: 'Yu Zhong' };
@@ -709,7 +711,11 @@
     const duoPlan = () => Boolean(PLANS[planPick].pair);
     const DUO_PLAN_PRIORITY = ['Carmilla', 'Xavier'];
     const planLanes = () => PLANS[planPick].lanes || null;
-    const planPriority = name => Object.values(planLanes() || {}).some(list => list[0] === name) || (duoPlan() && (DUO_PLAN_PRIORITY.includes(name) || Boolean(chosenPair()?.includes(name))));
+    // PAIRINGS: once we pick one, the other gets priority (in any plan).
+    const COMBOS = [['Marcel', 'Zetian'], ['Khufra', 'Xavier']];
+    const COMBO_LANE = { Marcel: 'Roam', Zetian: 'Mid', Khufra: 'Roam', Xavier: 'Mid' };
+    const comboWanted = name => COMBOS.some(c => c.includes(name) && c.some(n => n !== name && state[mySide + 'Picks'].includes(n)));
+    const planPriority = name => comboWanted(name) || Object.values(planLanes() || {}).some(list => list[0] === name) || (duoPlan() && (DUO_PLAN_PRIORITY.includes(name) || Boolean(chosenPair()?.includes(name))));
     // AUTO PLAN: the plan whose draft scores best against their Enemy Comfort heroes is the default.
     const MANUAL_KEY = 'mlbb_plan_manual_v1';
     let planManual = false;
@@ -717,34 +723,51 @@
     let bestPlanKey = null, bestPlanSig = '';
     const rankedHeroes = new Set();
     function setManual(on) { planManual = on; try { localStorage.setItem(MANUAL_KEY, on ? '1' : '0'); } catch {} }
+    function planSig() {
+      const gone = [...getUsed()].filter(n => rankedHeroes.has(n)).sort();
+      return JSON.stringify([enemyComfort, gone, state.bluePicks, state.redPicks, mySide, poolOn, mode]);
+    }
+    // Score of one plan's lineup against their comfort heroes; null if the plan can't be played.
+    function scorePlan(key, lineups) {
+      const keep = planPick;
+      try {
+        planPick = key;
+        const pair = PLANS[key].pair, lanes = PLANS[key].lanes;
+        if (pair && !stillPossible(pair)) return null;
+        const used = new Set(blockedNow());
+        // A lane plan needs its Mid, Roam and Gold heroes still open.
+        if (lanes && ['Mid', 'Roam', 'Gold'].filter(l => lanes[l]).some(l => used.has(lanes[l][0]) && !state[mySide + 'Picks'].includes(lanes[l][0]))) return null;
+        const comp = computeGoalComp(mySide, used, null, { vsEnemy: true });
+        const theirs = expectedEnemy(state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(Boolean).map(getHero).filter(Boolean), getUsed());
+        const lineup = ALL_ROLES.map(r => comp.byRole[r]).filter(Boolean);
+        lineup.forEach(h => lineups.add(h.name));
+        return evaluateTeamOdds(lineup, theirs).objectiveScore;
+      } finally { planPick = keep; }
+    }
+    function keepRanking(scores, lineups) {
+      let best = null, top = -Infinity;
+      scores.forEach(([key, v]) => { if (v !== null && v > top) { top = v; best = key; } });
+      rankedHeroes.clear(); lineups.forEach(n => rankedHeroes.add(n));
+      bestPlanKey = best; bestPlanSig = planSig();
+      return best;
+    }
     function findBestPlan() {
       if (!enemyMains().length) return null;
-      // Re-rank only when a hero from one of the ranked lineups is banned or taken, or either side picks.
-      const gone = [...getUsed()].filter(n => rankedHeroes.has(n)).sort();
-      const sig = JSON.stringify([enemyComfort, gone, state.bluePicks, state.redPicks, mySide, poolOn, mode]);
-      if (sig === bestPlanSig) return bestPlanKey;
-      const keep = planPick;
-      let best = null, top = -Infinity;
-      rankedHeroes.clear();
-      try {
-        for (const key of Object.keys(PLANS)) {
-          planPick = key;
-          const pair = PLANS[key].pair, lanes = PLANS[key].lanes;
-          if (pair && !stillPossible(pair)) continue;
-          const used = new Set(blockedNow());
-          // A lane plan needs its Mid, Roam and Gold heroes still open.
-          if (lanes && ['Mid', 'Roam', 'Gold'].some(l => used.has(lanes[l][0]) && !state[mySide + 'Picks'].includes(lanes[l][0]))) continue;
-          const comp = computeGoalComp(mySide, used, null, { vsEnemy: true });
-          const theirs = expectedEnemy(state[(mySide === 'blue' ? 'red' : 'blue') + 'Picks'].filter(Boolean).map(getHero).filter(Boolean), getUsed());
-          const lineup = ALL_ROLES.map(r => comp.byRole[r]).filter(Boolean);
-          lineup.forEach(h => rankedHeroes.add(h.name));
-          const v = evaluateTeamOdds(lineup, theirs).objectiveScore;
-          if (v > top) { top = v; best = key; }
-        }
-      } finally { planPick = keep; }
-      bestPlanSig = JSON.stringify([enemyComfort, [...getUsed()].filter(n => rankedHeroes.has(n)).sort(), state.bluePicks, state.redPicks, mySide, poolOn, mode]);
-      bestPlanKey = best;
-      return best;
+      if (planSig() === bestPlanSig) return bestPlanKey;
+      const lineups = new Set();
+      return keepRanking(Object.keys(PLANS).map(key => [key, scorePlan(key, lineups)]), lineups);
+    }
+    function rankInSteps(done) {
+      if (planSig() === bestPlanSig) return;
+      const keys = Object.keys(PLANS), scores = [], lineups = new Set();
+      const step = () => {
+        const key = keys[scores.length];
+        scores.push([key, scorePlan(key, lineups)]);
+        if (scores.length < keys.length) { rankTimer = setTimeout(step, 0); return; }
+        keepRanking(scores, lineups);
+        done();
+      };
+      step();
     }
     // Switches only before our first pick, so the plan never changes mid-draft.
     let rankTimer = null, ranking = false;
@@ -754,10 +777,10 @@
         clearTimeout(rankTimer);
         rankTimer = setTimeout(() => {
           const before = [bestPlanKey, planPick].join();
-          planCache = undefined;
-          const best = findBestPlan();
-          const next = planManual || state[mySide + 'Picks'].some(Boolean) ? planPick : best || 'signature';
-          if ([best, next].join() !== before) { ranking = true; try { render(); } finally { ranking = false; } }
+          rankInSteps(() => {
+            const next = planManual || state[mySide + 'Picks'].some(Boolean) ? planPick : bestPlanKey || 'signature';
+            if ([bestPlanKey, next].join() !== before) { ranking = true; try { renderNow(); } finally { ranking = false; } }
+          });
         }, 350);
         return;
       }
@@ -2082,7 +2105,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // With one pick this turn, don't open a pair whose other half they could grab.
       const partnerAtRisk = x => duoNow && lockedHalves === 0 && win.picksNow < 2 && duoNow.includes(x.hero.name)
         && duoNow.some(n => n !== x.hero.name && 1 - Math.pow(1 - (predicted.byName.get(n)?.p || 0), win.enemyActs) >= 0.15);
-      const group = x => lockedHalves === 1 && duoNow.includes(x.hero.name) ? -3 : planPriority(x.hero.name) && !partnerAtRisk(x) ? -2 : holdExp(x) ? 9 : partnerAtRisk(x) ? 5 : GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
+      const group = x => comboWanted(x.hero.name) ? -4 : lockedHalves === 1 && duoNow.includes(x.hero.name) ? -3 : planPriority(x.hero.name) && !partnerAtRisk(x) ? -2 : holdExp(x) ? 9 : partnerAtRisk(x) ? 5 : GOD_PICKS.includes(x.hero.name) ? -1 : x.contested && x.flex ? 0 : x.risk >= 0.3 ? 1 : x.contested ? 2 : x.flex ? 3 : 4;
       items.sort((a, b) => group(a) - group(b) || (a.contested && b.contested ? contest(b) - contest(a) : 0) || b.risk - a.risk);
       // Two picks in a row: take the pair together.
       if (duoNow && lockedHalves === 0 && win.picksNow >= 2) {
@@ -2114,7 +2137,12 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (i >= 0) { if (items[i] === save) save = null; items.splice(i, 1); }
         items.unshift(deny);
       }
-      const ahead = lookAhead(items, team, win);
+      let ahead = lookAhead(items, team, win);
+      // The partner of a hero we already picked goes first, whatever the look-ahead preferred.
+      if (items.some(x => comboWanted(x.hero.name))) {
+        items.sort((a, b) => comboWanted(b.hero.name) - comboWanted(a.hero.name));
+        if (ahead && !ahead.chosen.items.some(x => comboWanted(x.hero.name))) ahead = null;
+      }
       // The held-back lane can't also be the pick the look-ahead chose.
       if (ahead && save && ahead.chosen.items.includes(save)) save = null;
       planCache = { items, save, win, enemies, enemyInfo, ahead };
@@ -2394,7 +2422,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       if (side === mySide && options.vsEnemy) enemies = expectedEnemy(enemies, used);
       const lockedNames = new Set(lockedAllies.map(h => h.name));
       const lockedAssign = assignRolesBestEffort(lockedAllies);
-      if (side === mySide && !planLanes() && !fredAllowed(lockedAllies, enemies)) used = new Set([...used, 'Fredrinn']);
+      if (side === mySide && !planLanes()?.Jungle && !fredAllowed(lockedAllies, enemies)) used = new Set([...used, 'Fredrinn']);
       const pinned = COMPS.find(c => c.id === pinnedCompId);
       // options.vsEnemy: the final comp. Once the enemy shows a pick, nothing is forced or frozen; matchup odds decide.
       const counterMode = Boolean(options.vsEnemy) && enemies.length > 0;
@@ -2889,6 +2917,10 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           seat('EXP', 'Esmeralda', 'Answers Lapu-Lapu while Yu Zhong is gone');
           seat('Roam', roam, 'Goes with Esmeralda');
         }
+        for (const name of COMBOS.flat()) {
+          const lane = COMBO_LANE[name];
+          if (comboWanted(name) && !mine.includes(name) && open(name) && !lockedAssign[lane] && !ruled.has(lane)) seat(lane, name, 'Pairs with our pick');
+        }
         for (const lane of ALL_ROLES) {
           if (byRole[lane]) continue;
           const h = candidatesFor(side, lane, used).find(x => !ALL_ROLES.some(r => byRole[r]?.name === x.name));
@@ -2920,7 +2952,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
           if (!hero) continue;
           ALL_ROLES.forEach(r => { if (r !== lane && byRole[r]?.name === name && !lockedAssign[r]) delete byRole[r]; });
           byRole[lane] = heroFor(side, hero);
-          roleRationale[lane] = 'Freya gold + kimmy mid plan';
+          roleRationale[lane] = `${PLANS[planPick].label} plan`;
         }
         // Refill a lane the move emptied.
         for (const lane of ALL_ROLES) {
@@ -3050,6 +3082,7 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       const enemyNeeds = openLanesFor(enemies);
       if (isBanStep && poolOn && side === mySide) candidates = candidates.filter(h => !['Yu Zhong', 'Belerick', 'Carmilla'].includes(h.name));
       if (isBanStep && side === mySide) candidates = [...new Set([...candidates, ...HEROES.filter(h => (h.name in BAN_BOOST || (enemyMains().includes(h.name) && !PLAYER_ORDER[h.name] && !activeGoal.names.has(h.name))) && !blocked.has(h.name))])];
+      if (isBanStep && side === mySide && planLanes()) candidates = candidates.filter(h => !(planPriority(h.name)));
       // No point banning a hero whose lanes the enemy has already filled.
       if (isBanStep && side === mySide && enemies.length) {
         const usable = candidates.filter(h => getLegalOpenRoleFor(enemies, asEnemy(h)) !== null);
@@ -3666,12 +3699,26 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       btn.classList.add('active');
     }
 
+    let pendingDraw = null, pendingForce = false;
     function render(forceAuto = false) {
+      pendingForce = pendingForce || forceAuto;
+      cancelAnimationFrame(pendingDraw?.frame); clearTimeout(pendingDraw?.timer);
+      clearTimeout(rankTimer);
+      if (!currentBestComp) { renderNow(); return; }
+      predictionCache.clear();
+      renderBoard(); renderPool(); saveDraft(); enhanceTappables();
+      // The old suggestion must not be tappable while the new one is worked out.
+      const call = document.getElementById('callBar');
+      call.style.pointerEvents = 'none'; call.style.opacity = '0.45';
+      const draw = pendingDraw = {};
+      draw.frame = requestAnimationFrame(() => { draw.timer = setTimeout(renderNow, 0); });
+    }
+    function renderNow() {
+      const forceAuto = pendingForce; pendingForce = false; pendingDraw = null;
+      const bar = document.getElementById('callBar');
+      bar.style.pointerEvents = ''; bar.style.opacity = '';
       oddsMemo.clear();
       lastBest = null;
-      kitHitsMemo.clear();
-      analyzeTeamShapeMemo.clear();
-      teamScoreMemo.clear();
       scoreSideMemo.clear();
       const focusKey = document.activeElement?.getAttribute?.('onclick');
       const used = getUsed();

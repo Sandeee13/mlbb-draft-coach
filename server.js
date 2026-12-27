@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
+import zlib from 'zlib';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { chromium } from 'playwright';
@@ -13,6 +14,12 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
+// The page is one large file: compress it once at startup.
+const pageGz = zlib.gzipSync(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'public', 'index.html')), { level: 9 });
+app.get(['/', '/index.html'], (req, res, next) => {
+  if (!req.acceptsEncodings('gzip')) return next();
+  res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding', 'Cache-Control': 'no-cache' }).send(pageGz);
+});
 app.use(express.static('public'));
 
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
@@ -931,7 +938,7 @@ app.post('/api/team', express.json({ limit: '20kb' }), async (req, res) => {
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
 app.listen(PORT, () => {
-  console.log(`Kodigo ni Shein v67 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
+  console.log(`Kodigo ni Shein v69 (meta-first Trifecta scoring: Meta + Counter + Nuance) running on port ${PORT}`);
   // Auto-refresh: at startup and then periodically, whenever the cache is older than CACHE_TTL_MS.
   const refreshIfStale = () => { if (isStale()) requestMetaSync(); };
   refreshIfStale();
