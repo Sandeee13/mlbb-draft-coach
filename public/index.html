@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodigo ni Shein v62</title>
+  <title>Kodigo ni Shein v63</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
   <style>
@@ -493,7 +493,7 @@
     <div class="brand">
       <span id="statusDot" class="brand-dot"></span>
       <div>
-        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v62</span>
+        Kodigo ni Shein <span style="font-size:12px;color:var(--gold);font-weight:700;">v63</span>
         <small id="statusText" aria-live="polite">Ready • Meta-First Trifecta (M+C+N) + Pro matchups</small>
       </div>
     </div>
@@ -2789,11 +2789,38 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
         if (top) { byRole.Mid = top.h; roleRationale.Mid = top.fit.why.join('. ') || 'Best-scoring mid for this draft'; }
       }
 
+      // Firm EXP rules from their actual picks. Phoveus (2+ dash heroes) beats Esmeralda (Lapu-Lapu, Yu Zhong gone).
+      const ruled = new Set();
+      if (side === mySide) {
+        const theirs = state[otherSide(mySide) + 'Picks'].filter(Boolean);
+        const mine = state[mySide + 'Picks'].filter(Boolean);
+        const open = n => mine.includes(n) || !getUsed().has(n);
+        const seat = (lane, name, why) => {
+          ALL_ROLES.forEach(r => { if (r !== lane && byRole[r]?.name === name && !lockedAssign[r]) delete byRole[r]; });
+          if (!lockedAssign[lane]) byRole[lane] = heroFor(side, HERO_BY_NAME[name]);
+          roleRationale[lane] = why; ruled.add(lane);
+        };
+        const dashers = theirs.filter(n => HERO_BY_NAME[n]?.eTraits?.includes('dash_reliant')).length;
+        const roams = ['Carmilla', 'Belerick'];
+        const roam = lockedAssign.Roam ? roams.find(n => n === lockedAssign.Roam.name) : roams.find(open);
+        const expIs = n => !lockedAssign.EXP || lockedAssign.EXP.name === n;
+        if (dashers >= 2 && open('Phoveus') && expIs('Phoveus')) seat('EXP', 'Phoveus', `${dashers} dash heroes on their team`);
+        else if (theirs.includes('Lapu-Lapu') && !open('Yu Zhong') && open('Esmeralda') && expIs('Esmeralda') && roam) {
+          seat('EXP', 'Esmeralda', 'Answers Lapu-Lapu while Yu Zhong is gone');
+          seat('Roam', roam, 'Goes with Esmeralda');
+        }
+        for (const lane of ALL_ROLES) {
+          if (byRole[lane]) continue;
+          const h = candidatesFor(side, lane, used).find(x => !ALL_ROLES.some(r => byRole[r]?.name === x.name));
+          if (h) byRole[lane] = h;
+        }
+      }
+
       // Second damage dealer: EXP, Mid or Jungle must hold one besides Gold. Overrides plan priority.
       if (side === mySide && !['EXP', 'Mid', 'Jungle'].some(r => isDealer(byRole[r]))) {
         const team = () => ALL_ROLES.map(r => byRole[r]).filter(Boolean);
         for (const lane of ['EXP', 'Mid', 'Jungle']) {
-          if (lockedAssign[lane] || chosenPair()?.includes(byRole[lane]?.name)) continue;
+          if (lockedAssign[lane] || ruled.has(lane) || chosenPair()?.includes(byRole[lane]?.name)) continue;
           const others = team().filter(h => h !== byRole[lane]);
           const needTank = hasTank(team()) && !hasTank(others);
           const top = candidatesFor(side, lane, used)
@@ -2807,8 +2834,8 @@ Selena|squishy|5|Long arrow picks off carries`.split('\n').forEach(row => {
       // Lane plan: put the first open hero from each lane's list in that lane.
       if (side === mySide && planLanes()) {
         for (const [lane, names] of Object.entries(planLanes())) {
-          if (lockedAssign[lane]) continue;
-          const name = names.find(n => !used.has(n) && !Object.values(lockedAssign).some(h => h.name === n));
+          if (lockedAssign[lane] || ruled.has(lane)) continue;
+          const name = names.find(n => !used.has(n) && !ALL_ROLES.some(r => ruled.has(r) && byRole[r]?.name === n) && !Object.values(lockedAssign).some(h => h.name === n));
           const hero = name && HEROES.find(h => h.name === name);
           if (!hero) continue;
           ALL_ROLES.forEach(r => { if (r !== lane && byRole[r]?.name === name && !lockedAssign[r]) delete byRole[r]; });
